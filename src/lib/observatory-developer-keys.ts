@@ -328,8 +328,9 @@ function rows(data: Awaited<ReturnType<typeof metadata>>, tenantId: string): Plu
     // Do not advertise a remote plugin in the key-issuance form when its
     // authenticated registration tenant cannot be verified.
     if (plugin.source === 'remote' && remoteOrg?.id !== tenantId) continue
-    const keys = active
-      .filter((k) => (!remoteOrg || k.orgId === remoteOrg.id) && k.capabilities.some((c) => caps.includes(c)))
+    const keys = active.filter(
+      (k) => (!remoteOrg || k.orgId === remoteOrg.id) && k.capabilities.some((c) => caps.includes(c))
+    )
     if (!caps.length || (!plugin.enabled && !keys.length)) continue
     items.set(pluginId, {
       id: pluginId,
@@ -376,8 +377,7 @@ function rows(data: Awaited<ReturnType<typeof metadata>>, tenantId: string): Plu
       })
       continue
     }
-    const keys = active
-      .filter((x) => (match ? x.name.startsWith('access/' + id + '/') : x.orgId === record.orgId))
+    const keys = active.filter((x) => (match ? x.name.startsWith('access/' + id + '/') : x.orgId === record.orgId))
     items.set(id, {
       id,
       label: id,
