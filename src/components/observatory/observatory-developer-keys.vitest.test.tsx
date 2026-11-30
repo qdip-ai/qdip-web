@@ -95,6 +95,54 @@ describe('Observatory mobile SDK key form', () => {
     expect(slugNode.closest('label')?.querySelector('span')).toBeTruthy()
   })
 
+  it('distinguishes known caller names and keeps unknown and same-name credentials identifiable', async () => {
+    const names = [
+      'sample/production/caller',
+      'sample/production/mcp/caller',
+      'mcp/production/sample/sample.process/caller',
+      'access/sample/legacy',
+      'access/sample/legacy',
+    ]
+    const inventory = {
+      available: [],
+      connected: [
+        {
+          id: 'sample',
+          label: 'Sample',
+          registered: true,
+          enabled: true,
+          capabilities: ['sample.process'],
+          keys: names.map((name, i) => ({
+            id: 'credential-' + i,
+            name,
+            orgId: linked.coreTenantId,
+            role: 'execute',
+            expiresAt: '2026-12-01T00:00:00Z',
+            capabilities: ['sample.process'],
+          })),
+        },
+      ],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string, init?: RequestInit) => {
+        const path = new URL(input, 'https://observatory.qdip.ai').pathname
+        if (path.endsWith('/api/observatory/organizations'))
+          return Response.json(init?.method === 'POST' ? linked : organizations)
+        return Response.json(inventory)
+      })
+    )
+    const user = userEvent.setup()
+    render(<ObservatoryDeveloperKeys locale="en" />)
+    await chooseOrganization(user)
+    expect(await screen.findByText('Active credential · SDK caller')).toBeTruthy()
+    expect(screen.getAllByText('Active credential · MCP caller')).toHaveLength(2)
+    expect(screen.getAllByText('Active credential · Invoke plugin')).toHaveLength(2)
+    expect(screen.getAllByText('Key name: access/sample/legacy')).toHaveLength(2)
+    names.forEach((_, i) => expect(screen.getByText('Key ID: credential-' + i)).toBeTruthy())
+    expect(screen.getAllByRole('button', { name: 'Revoke' })).toHaveLength(names.length)
+  })
+
   it('uses a full-width readable field and a separate two-button action row', async () => {
     const inventory = {
       available: [
