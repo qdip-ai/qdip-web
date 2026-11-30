@@ -190,11 +190,9 @@ function capabilityTitle(capability: string): string {
 // Display hints from documented provisioner names only; never authorization or delivery evidence.
 function credentialPurpose(key: ConnectedKey): 'worker' | 'execute' | 'mcpCaller' | 'sdkCaller' {
   if (key.role === 'worker') return 'worker'
-  if (
-    /^mcp\/production\/[^/]+\/[^/]+\/caller$/.test(key.name) ||
-    /^[^/]+\/production\/mcp\/caller$/.test(key.name)
-  )
-    return 'mcpCaller'
+  const isMcp = /^mcp\/production\/[^/]+\/[^/]+\/caller$/.test(key.name)
+  const isMcpTarget = /^[^/]+\/production\/mcp\/caller$/.test(key.name)
+  if (isMcp || isMcpTarget) return 'mcpCaller'
   if (/^[^/]+\/production\/caller$/.test(key.name) && !key.name.startsWith('mcp/')) return 'sdkCaller'
   return 'execute'
 }
@@ -621,12 +619,8 @@ export function ObservatoryDeveloperKeys({
                           {t.expiry}: {new Date(key.expiresAt).toLocaleDateString(locale)}
                         </p>
                         <p className="mt-1 break-all text-xs text-slate-500">{key.capabilities.join(', ')}</p>
-                        <p className="mt-1 break-all text-xs text-slate-400">
-                          {t.credentialName}: {key.name}
-                        </p>
-                        <p className="mt-1 break-all text-xs text-slate-400">
-                          {t.credentialId}: {key.id}
-                        </p>
+                        <p className="mt-1 break-all text-xs text-slate-400">{t.credentialName}: {key.name}</p>
+                        <p className="mt-1 break-all text-xs text-slate-400">{t.credentialId}: {key.id}</p>
                       </div>
                       <button
                         type="button"
