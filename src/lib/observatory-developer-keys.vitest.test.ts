@@ -166,6 +166,29 @@ describe('Generic developer plugin keys', () => {
     expect(JSON.stringify(inventory)).not.toContain(SECRET)
   })
 
+  it('preserves distinct caller names and IDs without exposing key material', async () => {
+    const records = [
+      { ...key(), name: 'sample/production/caller' },
+      { ...key(), id: '12345678-1234-4234-8234-123456789abe', name: 'sample/production/mcp/caller' },
+      { ...key(), id: '12345678-1234-4234-8234-123456789abf', name: 'sample/production/caller' },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const path = new URL(input).pathname
+        if (path.endsWith('/plugin-publications')) return Response.json([plugin])
+        if (path.endsWith('/organizations')) return Response.json([org])
+        if (path.endsWith('/keys')) return Response.json(records)
+        throw Error('Unexpected Core path: ' + path)
+      })
+    )
+    const inventory = await listPluginCredentials(OWNER)
+    expect(inventory.connected[0].keys.map(({ id, name }) => ({ id, name }))).toEqual(
+      records.map(({ id, name }) => ({ id, name }))
+    )
+    expect(JSON.stringify(inventory)).not.toContain(SECRET)
+  })
+
   it('blocks issuance for embedded plugin until a verified Zitadel organization is selected', async () => {
     const calls: Array<{ method: string; path: string }> = []
     vi.stubGlobal(
