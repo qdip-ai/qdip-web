@@ -47,6 +47,7 @@ type CatalogPlugin = {
 }
 export type ConnectedKey = {
   id: string
+  name: string
   orgId: string
   role: Role
   expiresAt: string
@@ -302,6 +303,7 @@ function keyView(org: CoreOrg, key: CoreKey): ConnectedKey | null {
     return null
   return {
     id: key.id,
+    name: key.name,
     orgId: org.id,
     role,
     expiresAt: key.expires_at!,
@@ -310,12 +312,12 @@ function keyView(org: CoreOrg, key: CoreKey): ConnectedKey | null {
 }
 
 function rows(data: Awaited<ReturnType<typeof metadata>>, tenantId: string): PluginKeyEntry[] {
-  const active: Array<ConnectedKey & { name: string }> = data.stored
+  const active: ConnectedKey[] = data.stored
     .filter(({ org }) => org.id === tenantId)
     .flatMap(({ org, keys }) =>
       keys.flatMap((key) => {
         const row = keyView(org, key)
-        return row ? [{ ...row, name: key.name }] : []
+        return row ? [row] : []
       })
     )
   const items = new Map<string, PluginKeyEntry>()
@@ -326,9 +328,9 @@ function rows(data: Awaited<ReturnType<typeof metadata>>, tenantId: string): Plu
     // Do not advertise a remote plugin in the key-issuance form when its
     // authenticated registration tenant cannot be verified.
     if (plugin.source === 'remote' && remoteOrg?.id !== tenantId) continue
-    const keys = active
-      .filter((k) => (!remoteOrg || k.orgId === remoteOrg.id) && k.capabilities.some((c) => caps.includes(c)))
-      .map(({ id, orgId, role, expiresAt, capabilities }) => ({ id, orgId, role, expiresAt, capabilities }))
+    const keys = active.filter(
+      (k) => (!remoteOrg || k.orgId === remoteOrg.id) && k.capabilities.some((c) => caps.includes(c))
+    )
     if (!caps.length || (!plugin.enabled && !keys.length)) continue
     items.set(pluginId, {
       id: pluginId,
@@ -365,6 +367,7 @@ function rows(data: Awaited<ReturnType<typeof metadata>>, tenantId: string): Plu
         keys: [
           {
             id: record.id,
+            name: record.name,
             orgId: record.orgId,
             role: record.role,
             expiresAt: record.expiresAt,
@@ -374,15 +377,7 @@ function rows(data: Awaited<ReturnType<typeof metadata>>, tenantId: string): Plu
       })
       continue
     }
-    const keys = active
-      .filter((x) => (match ? x.name.startsWith('access/' + id + '/') : x.orgId === record.orgId))
-      .map(({ id: keyId, orgId, role, expiresAt, capabilities }) => ({
-        id: keyId,
-        orgId,
-        role,
-        expiresAt,
-        capabilities,
-      }))
+    const keys = active.filter((x) => (match ? x.name.startsWith('access/' + id + '/') : x.orgId === record.orgId))
     items.set(id, {
       id,
       label: id,

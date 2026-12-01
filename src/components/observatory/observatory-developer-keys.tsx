@@ -6,6 +6,7 @@ import styles from './observatory-developer-keys.module.css'
 
 type ConnectedKey = {
   id: string
+  name: string
   orgId: string
   role: 'execute' | 'worker'
   expiresAt: string
@@ -54,6 +55,10 @@ const translations = {
     capabilities: 'Дозволені можливості',
     role: 'Тип ключа',
     execute: 'Виклик плагіна',
+    mcpCaller: 'Виклик через MCP',
+    sdkCaller: 'Виклик через SDK',
+    credentialName: 'Назва ключа',
+    credentialId: 'ID ключа',
     worker: 'Реєстрація Worker',
     custom: 'Плагін ще не зареєстрований',
     customId: 'ID плагіна',
@@ -98,6 +103,10 @@ const translations = {
     capabilities: 'Allowed capabilities',
     role: 'Key purpose',
     execute: 'Invoke plugin',
+    mcpCaller: 'MCP caller',
+    sdkCaller: 'SDK caller',
+    credentialName: 'Key name',
+    credentialId: 'Key ID',
     worker: 'Register Worker',
     custom: 'Plugin not yet registered',
     customId: 'Plugin ID',
@@ -142,6 +151,10 @@ const translations = {
     capabilities: 'Dozwolone możliwości',
     role: 'Rodzaj klucza',
     execute: 'Wywołanie wtyczki',
+    mcpCaller: 'Wywołanie przez MCP',
+    sdkCaller: 'Wywołanie przez SDK',
+    credentialName: 'Nazwa klucza',
+    credentialId: 'ID klucza',
     worker: 'Rejestracja Workera',
     custom: 'Wtyczka nie jest jeszcze zarejestrowana',
     customId: 'ID wtyczki',
@@ -172,6 +185,16 @@ function capabilityTitle(capability: string): string {
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/^\w/, (first) => first.toUpperCase())
+}
+
+// Display hints from documented provisioner names only; never authorization or delivery evidence.
+function credentialPurpose(key: ConnectedKey): 'worker' | 'execute' | 'mcpCaller' | 'sdkCaller' {
+  if (key.role === 'worker') return 'worker'
+  const isMcp = /^mcp\/production\/[^/]+\/[^/]+\/caller$/.test(key.name)
+  const isMcpTarget = /^[^/]+\/production\/mcp\/caller$/.test(key.name)
+  if (isMcp || isMcpTarget) return 'mcpCaller'
+  if (/^[^/]+\/production\/caller$/.test(key.name) && !key.name.startsWith('mcp/')) return 'sdkCaller'
+  return 'execute'
 }
 
 const endpoint = '/api/observatory/admin/applications'
@@ -589,13 +612,13 @@ export function ObservatoryDeveloperKeys({
                       className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4"
                     >
                       <div className="min-w-0 text-sm">
-                        <p>
-                          {t.keyActive} · {key.role === 'worker' ? t.worker : t.execute}
-                        </p>
+                        <p>{`${t.keyActive} · ${t[credentialPurpose(key)]}`}</p>
                         <p className="mt-1 text-xs text-slate-400">
                           {t.expiry}: {new Date(key.expiresAt).toLocaleDateString(locale)}
                         </p>
                         <p className="mt-1 break-all text-xs text-slate-500">{key.capabilities.join(', ')}</p>
+                        <p className="mt-1 break-all text-xs text-slate-400">{`${t.credentialName}: ${key.name}`}</p>
+                        <p className="mt-1 break-all text-xs text-slate-400">{`${t.credentialId}: ${key.id}`}</p>
                       </div>
                       <button
                         type="button"
