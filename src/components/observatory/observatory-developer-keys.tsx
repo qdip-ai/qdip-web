@@ -612,15 +612,13 @@ export function ObservatoryDeveloperKeys({
                       className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4"
                     >
                       <div className="min-w-0 text-sm">
-                        <p>
-                          {t.keyActive} · {t[credentialPurpose(key)]}
-                        </p>
+                        <p>{`${t.keyActive} · ${t[credentialPurpose(key)]}`}</p>
                         <p className="mt-1 text-xs text-slate-400">
                           {t.expiry}: {new Date(key.expiresAt).toLocaleDateString(locale)}
                         </p>
                         <p className="mt-1 break-all text-xs text-slate-500">{key.capabilities.join(', ')}</p>
-                        <p className="mt-1 break-all text-xs text-slate-400">{t.credentialName}: {key.name}</p>
-                        <p className="mt-1 break-all text-xs text-slate-400">{t.credentialId}: {key.id}</p>
+                        <p className="mt-1 break-all text-xs text-slate-400">{`${t.credentialName}: ${key.name}`}</p>
+                        <p className="mt-1 break-all text-xs text-slate-400">{`${t.credentialId}: ${key.id}`}</p>
                       </div>
                       <button
                         type="button"
