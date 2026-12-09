@@ -44,6 +44,10 @@
   gap: var(--ds-space-6) var(--ds-space-10);
 }
 
+.footer[data-variant='marketing'] .inner {
+  max-width: none;
+}
+
 .brand {
   display: flex;
   width: fit-content;
