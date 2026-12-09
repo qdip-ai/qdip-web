@@ -35,17 +35,12 @@
 
 .inner {
   width: 100%;
-  max-width: 1240px;
   margin-inline: auto;
   padding: var(--ds-space-8) var(--ds-space-6);
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: center;
   gap: var(--ds-space-6) var(--ds-space-10);
-}
-
-.footer[data-variant='marketing'] .inner {
-  max-width: none;
 }
 
 .brand {
