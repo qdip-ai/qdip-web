@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
       status: receipt.duplicate ? 'duplicate' : 'sent',
       locale: lead.locale,
     })
-    return NextResponse.json({ ok: true, id: receipt.id }, { status: 200 })
+    return NextResponse.json({ ok: true, id: receipt.id, conversionEligible: !receipt.duplicate }, { status: 200 })
   } catch (error) {
     if (error instanceof ZodError)
       return NextResponse.json({ error: 'validation_failed', fields: validationFields(error) }, { status: 400 })

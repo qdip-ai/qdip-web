@@ -7,3 +7,18 @@
     margin-top: calc(-1 * var(--section-y-mobile) + var(--ds-space-3)) !important;
   }
 }
+
+.form .consent {
+  display: flex;
+  align-items: flex-start;
+  font-weight: normal;
+}
+
+.form .consent input {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.form .consent a {
+  text-decoration: underline;
+}

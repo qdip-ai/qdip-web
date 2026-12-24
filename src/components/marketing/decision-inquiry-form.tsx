@@ -1,5 +1,6 @@
 'use client'
-import { FormEvent, useRef, useState } from 'react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
+import { eligibleMetaLeadId, trackMetaLead } from '@/lib/qdip-meta-pixel'
 import type { MarketingLocale } from './qdip-copy'
 import styles from './qdip-site.module.css'
 import spacing from './decision-inquiry-spacing.module.css'
@@ -85,6 +86,24 @@ const text = {
   },
 } as const
 
+const measurementConsent = {
+  en: {
+    label:
+      'Allow Meta to measure this inquiry for QDIP advertising using cookies, device and page data. Optional; your form contents are not sent to Meta.',
+    privacy: 'Meta privacy policy',
+  },
+  uk: {
+    label:
+      'Дозволяю Meta виміряти цю заявку для реклами QDIP із використанням cookies, даних пристрою та сторінки. Необов’язково; вміст анкети не передається Meta.',
+    privacy: 'Політика конфіденційності Meta',
+  },
+  pl: {
+    label:
+      'Zezwalam Meta na pomiar tego zgłoszenia na potrzeby reklam QDIP z użyciem cookies oraz danych urządzenia i strony. Opcjonalne; treść formularza nie jest przesyłana do Meta.',
+    privacy: 'Polityka prywatności Meta',
+  },
+} as const
+
 const serviceOpsForm = {
   en: {
     fields: [
@@ -164,7 +183,11 @@ export function DecisionInquiryForm({
     started = useRef(false),
     [state, setState] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle'),
     [message, setMessage] = useState(''),
-    [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({})
+    [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({}),
+    [metaReceipt, setMetaReceipt] = useState<string | null>(null)
+  useEffect(() => {
+    if (state === 'success' && metaReceipt) trackMetaLead(metaReceipt)
+  }, [state, metaReceipt])
   function onFocus() {
     if (!started.current) {
       started.current = true
@@ -173,6 +196,7 @@ export function DecisionInquiryForm({
   }
   function submitAnother() {
     started.current = false
+    setMetaReceipt(null)
     setErrors({})
     setMessage('')
     setState('idle')
@@ -220,6 +244,7 @@ export function DecisionInquiryForm({
         track('decision_form_error', locale, variant)
         return
       }
+      setMetaReceipt(eligibleMetaLeadId(body, variant, fd.get('metaMeasurement') === 'on'))
       setState('success')
       track('decision_form_success', locale, variant)
       form.reset()
@@ -296,6 +321,17 @@ export function DecisionInquiryForm({
         Website
         <input name="website" tabIndex={-1} autoComplete="off" />
       </label>
+      {variant === 'decision' && (
+        <label className={spacing.consent}>
+          <input type="checkbox" name="metaMeasurement" />
+          <span>
+            {measurementConsent[locale].label}{' '}
+            <a href="https://www.facebook.com/privacy/policy/" target="_blank" rel="noopener noreferrer">
+              {measurementConsent[locale].privacy}
+            </a>
+          </span>
+        </label>
+      )}
       <button
         className={styles.primaryButtonLarge}
         type="submit"

@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next'
+import { QDIP_META_PIXEL_HOST_PATTERN } from './src/lib/qdip-meta-pixel'
 import { PLATFORM_HOST_PATTERNS, PLATFORM_ORIGINS } from './src/routing-config'
 
 const hasHost = (value: string) => [{ type: 'host' as const, value }]
@@ -9,14 +10,18 @@ const metadataPaths = ['/robots.txt', '/sitemap.xml', '/manifest.webmanifest'] a
  * 'unsafe-inline' is a documented compatibility exception, not a strict XSS CSP.
  * A nonce policy requires a separately approved dynamic-rendering change.
  */
-export function buildContentSecurityPolicy(isDevelopment: boolean): string {
+export function buildContentSecurityPolicy(isDevelopment: boolean, allowMetaPixel = false): string {
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'" + (isDevelopment ? " 'unsafe-eval'" : ''),
+    "script-src 'self' 'unsafe-inline'" +
+      (isDevelopment ? " 'unsafe-eval'" : '') +
+      (allowMetaPixel ? ' https://connect.facebook.net' : ''),
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://tile.openstreetmap.org",
+    "img-src 'self' data: blob: https://tile.openstreetmap.org" + (allowMetaPixel ? ' https://www.facebook.com' : ''),
     "font-src 'self' data:",
-    "connect-src 'self' https://doctor.qdip.ai https://tile.openstreetmap.org" + (isDevelopment ? ' ws: wss:' : ''),
+    "connect-src 'self' https://doctor.qdip.ai https://tile.openstreetmap.org" +
+      (isDevelopment ? ' ws: wss:' : '') +
+      (allowMetaPixel ? ' https://connect.facebook.net https://www.facebook.com' : ''),
     "worker-src 'self' blob:",
     "child-src 'self' blob:",
     "manifest-src 'self'",
@@ -47,10 +52,22 @@ const nextConfig: NextConfig = {
       {
         // API routes may return their own more restrictive CSP (OIDC error HTML).
         source: '/((?!api/).*)',
+        missing: hasHost(QDIP_META_PIXEL_HOST_PATTERN),
         headers: [
           {
             key: 'Content-Security-Policy',
             value: buildContentSecurityPolicy(process.env.NODE_ENV === 'development'),
+          },
+        ],
+      },
+      {
+        // Client-side navigation can reach decision intake from any marketing page.
+        source: '/((?!api/).*)',
+        has: hasHost(QDIP_META_PIXEL_HOST_PATTERN),
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: buildContentSecurityPolicy(process.env.NODE_ENV === 'development', true),
           },
         ],
       },

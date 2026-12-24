@@ -35,6 +35,24 @@ describe('browser security policy', () => {
     expect(directive(policy, 'worker-src')).toContain('blob:')
   })
 
+  it('isolates Meta origins to the canonical production marketing hosts', async () => {
+    const policy = buildContentSecurityPolicy(false, true)
+    expect(directive(policy, 'script-src')).toBe("script-src 'self' 'unsafe-inline' https://connect.facebook.net")
+    expect(directive(policy, 'img-src')).toContain('https://www.facebook.com')
+    expect(directive(policy, 'connect-src')).toContain('https://connect.facebook.net https://www.facebook.com')
+    expect(directive(policy, 'frame-src')).toBe("frame-src 'none'")
+    expect(buildContentSecurityPolicy(false)).not.toContain('facebook')
+
+    const rules = await nextConfig.headers!()
+    const base = rules.find((rule) => rule.source === '/((?!api/).*)' && rule.missing)
+    const meta = rules.find((rule) => rule.source === '/((?!api/).*)' && rule.has)
+    const match = new RegExp(meta?.has?.[0]?.value ?? 'a^')
+    expect(base?.missing).toEqual(meta?.has)
+    for (const host of ['qdip.ai', 'www.qdip.ai']) expect(match.test(host)).toBe(true)
+    for (const host of ['ops.qdip.ai', 'studio.qdip.ai', 'observatory.qdip.ai', 'qdip.localhost', 'preview.vercel.app'])
+      expect(match.test(host)).toBe(false)
+  })
+
   it('limits development exceptions to local tooling', () => {
     const development = buildContentSecurityPolicy(true)
     const production = buildContentSecurityPolicy(false)
