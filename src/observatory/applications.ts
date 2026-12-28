@@ -1,7 +1,8 @@
 import { observableUseCases, type UseCaseTheme } from '@/use-cases/registry'
 
 export type ObservatoryApplicationKind = 'challenge' | 'intake' | 'tool' | 'use-case'
-export type ObservatoryApplicationIcon = 'scale' | 'upload' | 'stethoscope' | 'heart' | 'network' | 'sparkles'
+export type ObservatoryApplicationIcon =
+  'scale' | 'upload' | 'stethoscope' | 'wrench' | 'heart' | 'network' | 'sparkles'
 export type ObservatoryApplication = {
   id: string
   route: string
@@ -15,6 +16,14 @@ export type ObservatoryApplication = {
 const SYSTEM_APPLICATIONS: readonly ObservatoryApplication[] = [
   { id: 'decision-challenge', route: '/challenges', kind: 'challenge', order: 10, theme: 'cyan', icon: 'scale' },
   { id: 'model-doctor', route: '/model-doctor', kind: 'tool', order: 25, theme: 'violet', icon: 'stethoscope' },
+  {
+    id: 'maintenance-planning',
+    route: '/maintenance-planning',
+    kind: 'tool',
+    order: 28,
+    theme: 'amber',
+    icon: 'wrench',
+  },
 ]
 
 const USE_CASE_ICONS: Record<string, ObservatoryApplicationIcon> = {

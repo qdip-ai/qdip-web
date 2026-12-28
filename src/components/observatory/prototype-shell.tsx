@@ -14,13 +14,14 @@ import {
   Stethoscope,
   SlidersHorizontal,
   UsersRound,
+  Wrench,
 } from 'lucide-react'
 import { QdipAuthControl } from '@/components/auth/qdip-auth-control'
 import { ProductShell, type DesignTheme } from '@/design-system'
 import { useTranslations } from '@/i18n/provider'
 import { buildLocalePath, SUPPORTED_LOCALES, type Locale } from '@/lib/observatory-i18n'
 import { marketingHref, observatoryHref, studioHref } from '@/lib/platform-urls'
-import { systemApplicationCopy } from '@/observatory/application-copy'
+import { systemApplicationCopy, type SystemApplicationId } from '@/observatory/application-copy'
 import { findObservatoryApplicationByRoute, observableApplications } from '@/observatory/applications'
 import { type UseCaseRoute, type UseCaseTheme } from '@/use-cases/registry'
 import { ObservatoryFooter } from './observatory-footer'
@@ -32,6 +33,7 @@ export type ObservatoryRoute =
   | '/challenges'
   | '/decision-intake'
   | '/model-doctor'
+  | '/maintenance-planning'
   | '/decisions'
   | '/plugins'
   | '/developers'
@@ -51,6 +53,7 @@ const NAV_ICONS = {
   scale: Scale,
   upload: FileUp,
   stethoscope: Stethoscope,
+  wrench: Wrench,
   heart: UsersRound,
   network: Network,
   sparkles: FlaskConical,
@@ -89,7 +92,7 @@ export function PrototypeShell({ locale, children, activeRoute, theme = 'cyan' }
   const labelFor = (item: (typeof navItems)[number]) =>
     item.kind === 'use-case'
       ? caseT(`${item.useCaseId}.title`)
-      : systemApplicationCopy(locale, item.id as 'decision-challenge' | 'decision-intake' | 'model-doctor').title
+      : systemApplicationCopy(locale, item.id as SystemApplicationId).title
   const activeLabel =
     activeRoute === '/admin/applications'
       ? (

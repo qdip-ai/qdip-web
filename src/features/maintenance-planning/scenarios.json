@@ -1,0 +1,281 @@
+{
+  "base": {
+    "execution_id": "public-maintenance-base-v1",
+    "ingested_at": "2026-12-28T10:00:01+00:00",
+    "source": {
+      "source_system": "synthetic",
+      "snapshot_id": "public-maintenance-base-v1",
+      "source_version": "v1",
+      "captured_at": "2026-12-28T10:00:00+00:00"
+    },
+    "payload": {
+      "decision_id": "public-maintenance-base-v1",
+      "horizon_slots": 8,
+      "workshop_capacity": 2,
+      "technicians": [
+        {
+          "id": "tech-a",
+          "skills": ["mechanical"],
+          "available_slots": [0, 1, 2, 3, 4, 5, 6, 7]
+        },
+        {
+          "id": "tech-b",
+          "skills": ["electrical", "mechanical"],
+          "available_slots": [1, 2, 3, 4, 5, 6, 7]
+        }
+      ],
+      "jobs": [
+        {
+          "id": "conveyor",
+          "duration_slots": 2,
+          "required_skills": ["mechanical"],
+          "deadline_slot": 5,
+          "readiness_gain_units": 0,
+          "downtime_cost_per_slot": 10,
+          "parts": [
+            {
+              "part_id": "bearing",
+              "quantity": 1
+            }
+          ]
+        },
+        {
+          "id": "lighting",
+          "duration_slots": 1,
+          "required_skills": ["electrical"],
+          "deadline_slot": 8,
+          "readiness_gain_units": 0,
+          "downtime_cost_per_slot": 70,
+          "parts": [
+            {
+              "part_id": "bearing",
+              "quantity": 1
+            }
+          ]
+        },
+        {
+          "id": "packer",
+          "duration_slots": 2,
+          "required_skills": ["electrical"],
+          "deadline_slot": 6,
+          "readiness_gain_units": 0,
+          "downtime_cost_per_slot": 80
+        },
+        {
+          "id": "pump",
+          "duration_slots": 2,
+          "required_skills": ["electrical"],
+          "deadline_slot": 8,
+          "readiness_gain_units": 0,
+          "downtime_cost_per_slot": 80
+        },
+        {
+          "id": "sensor",
+          "duration_slots": 1,
+          "required_skills": ["mechanical"],
+          "deadline_slot": 8,
+          "readiness_gain_units": 0,
+          "downtime_cost_per_slot": 60,
+          "parts": [
+            {
+              "part_id": "bearing",
+              "quantity": 1
+            }
+          ]
+        }
+      ],
+      "inventory": [
+        {
+          "part_id": "bearing",
+          "quantity": 1
+        }
+      ]
+    }
+  },
+  "second-bearing": {
+    "execution_id": "public-maintenance-second-bearing-v1",
+    "ingested_at": "2026-12-28T10:00:01+00:00",
+    "source": {
+      "source_system": "synthetic",
+      "snapshot_id": "public-maintenance-second-bearing-v1",
+      "source_version": "v1",
+      "captured_at": "2026-12-28T10:00:00+00:00"
+    },
+    "payload": {
+      "decision_id": "public-maintenance-second-bearing-v1",
+      "horizon_slots": 8,
+      "workshop_capacity": 2,
+      "technicians": [
+        {
+          "id": "tech-a",
+          "skills": ["mechanical"],
+          "available_slots": [0, 1, 2, 3, 4, 5, 6, 7]
+        },
+        {
+          "id": "tech-b",
+          "skills": ["electrical", "mechanical"],
+          "available_slots": [1, 2, 3, 4, 5, 6, 7]
+        }
+      ],
+      "jobs": [
+        {
+          "id": "conveyor",
+          "duration_slots": 2,
+          "required_skills": ["mechanical"],
+          "deadline_slot": 5,
+          "readiness_gain_units": 0,
+          "downtime_cost_per_slot": 10,
+          "parts": [
+            {
+              "part_id": "bearing",
+              "quantity": 1
+            }
+          ]
+        },
+        {
+          "id": "lighting",
+          "duration_slots": 1,
+          "required_skills": ["electrical"],
+          "deadline_slot": 8,
+          "readiness_gain_units": 0,
+          "downtime_cost_per_slot": 70,
+          "parts": [
+            {
+              "part_id": "bearing",
+              "quantity": 1
+            }
+          ]
+        },
+        {
+          "id": "packer",
+          "duration_slots": 2,
+          "required_skills": ["electrical"],
+          "deadline_slot": 6,
+          "readiness_gain_units": 0,
+          "downtime_cost_per_slot": 80
+        },
+        {
+          "id": "pump",
+          "duration_slots": 2,
+          "required_skills": ["electrical"],
+          "deadline_slot": 8,
+          "readiness_gain_units": 0,
+          "downtime_cost_per_slot": 80
+        },
+        {
+          "id": "sensor",
+          "duration_slots": 1,
+          "required_skills": ["mechanical"],
+          "deadline_slot": 8,
+          "readiness_gain_units": 0,
+          "downtime_cost_per_slot": 60,
+          "parts": [
+            {
+              "part_id": "bearing",
+              "quantity": 1
+            }
+          ]
+        }
+      ],
+      "inventory": [
+        {
+          "part_id": "bearing",
+          "quantity": 2
+        }
+      ]
+    }
+  },
+  "electrician-late": {
+    "execution_id": "public-maintenance-electrician-late-v1",
+    "ingested_at": "2026-12-28T10:00:01+00:00",
+    "source": {
+      "source_system": "synthetic",
+      "snapshot_id": "public-maintenance-electrician-late-v1",
+      "source_version": "v1",
+      "captured_at": "2026-12-28T10:00:00+00:00"
+    },
+    "payload": {
+      "decision_id": "public-maintenance-electrician-late-v1",
+      "horizon_slots": 8,
+      "workshop_capacity": 2,
+      "technicians": [
+        {
+          "id": "tech-a",
+          "skills": ["mechanical"],
+          "available_slots": [0, 1, 2, 3, 4, 5, 6, 7]
+        },
+        {
+          "id": "tech-b",
+          "skills": ["electrical", "mechanical"],
+          "available_slots": [3, 4, 5, 6, 7]
+        }
+      ],
+      "jobs": [
+        {
+          "id": "conveyor",
+          "duration_slots": 2,
+          "required_skills": ["mechanical"],
+          "deadline_slot": 5,
+          "readiness_gain_units": 0,
+          "downtime_cost_per_slot": 10,
+          "parts": [
+            {
+              "part_id": "bearing",
+              "quantity": 1
+            }
+          ]
+        },
+        {
+          "id": "lighting",
+          "duration_slots": 1,
+          "required_skills": ["electrical"],
+          "deadline_slot": 8,
+          "readiness_gain_units": 0,
+          "downtime_cost_per_slot": 70,
+          "parts": [
+            {
+              "part_id": "bearing",
+              "quantity": 1
+            }
+          ]
+        },
+        {
+          "id": "packer",
+          "duration_slots": 2,
+          "required_skills": ["electrical"],
+          "deadline_slot": 6,
+          "readiness_gain_units": 0,
+          "downtime_cost_per_slot": 80
+        },
+        {
+          "id": "pump",
+          "duration_slots": 2,
+          "required_skills": ["electrical"],
+          "deadline_slot": 8,
+          "readiness_gain_units": 0,
+          "downtime_cost_per_slot": 80
+        },
+        {
+          "id": "sensor",
+          "duration_slots": 1,
+          "required_skills": ["mechanical"],
+          "deadline_slot": 8,
+          "readiness_gain_units": 0,
+          "downtime_cost_per_slot": 60,
+          "parts": [
+            {
+              "part_id": "bearing",
+              "quantity": 1
+            }
+          ]
+        }
+      ],
+      "inventory": [
+        {
+          "part_id": "bearing",
+          "quantity": 1
+        }
+      ]
+    }
+  }
+}
