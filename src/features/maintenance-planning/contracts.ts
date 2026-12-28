@@ -41,7 +41,12 @@ export const executionSchema = z.object({
     workflow: z.object({
       execution_id: z.string(),
       ingestion: z.object({
-        source: z.object({ source_system: z.string() }),
+        source: z.strictObject({
+          source_system: z.string(),
+          snapshot_id: z.string(),
+          source_version: z.string(),
+          captured_at: z.string(),
+        }),
         payload: z.record(z.string(), z.unknown()),
       }),
     }),

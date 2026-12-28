@@ -6,6 +6,7 @@ vi.mock('server-only', () => ({}))
 import fixture from '@/features/maintenance-planning/api-responses.fixture.json'
 import scenarios from '@/features/maintenance-planning/scenarios.json'
 import { MAINTENANCE_SCENARIOS } from '@/features/maintenance-planning/contracts'
+import { allowMaintenanceRequest } from '@/features/maintenance-planning/server'
 import { GET } from './route'
 
 type Fixture = (typeof fixture)['base']
@@ -30,8 +31,14 @@ function serve(change?: (data: Fixture) => void) {
   return spy
 }
 
+/** Changes the stored input in ways the fixture type does not allow. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const extra = (change: (payload: any) => unknown) => (data: Fixture) =>
+  void change(data.execution.result.workflow.ingestion.payload)
+
 describe('public maintenance planning endpoint', () => {
   beforeEach(() => {
+    vi.stubEnv('VERCEL', '1')
     vi.stubEnv('RR_DEMO_API_BASE_URL', 'https://rr.example')
     vi.stubEnv('RR_DEMO_API_KEY', KEY)
     vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -102,6 +109,26 @@ describe('public maintenance planning endpoint', () => {
     expect((await call('?scenario=base', '192.0.2.2')).status).toBe(200)
   })
 
+  it('ignores a client address the visitor wrote when the platform does not set it', async () => {
+    vi.stubEnv('VERCEL', '')
+    const spy = serve()
+    for (let index = 0; index < 20; index++)
+      expect((await call('?scenario=base', `198.51.100.${index}`)).status).toBe(200)
+    const calls = spy.mock.calls.length
+    expect((await call('?scenario=base', '198.51.100.200')).status).toBe(429)
+    expect(spy).toHaveBeenCalledTimes(calls)
+  })
+
+  it('refuses new clients when the table is full and recovers after the window', () => {
+    const start = Date.now() + 3_600_000
+    let accepted = 0
+    while (accepted < 6_000 && allowMaintenanceRequest(`full-${accepted}`, start)) accepted++
+    expect(accepted).toBe(5_000)
+    expect(allowMaintenanceRequest('full-0', start)).toBe(true)
+    expect(allowMaintenanceRequest('late', start)).toBe(false)
+    expect(allowMaintenanceRequest('late', start + 60_001)).toBe(true)
+  })
+
   const unavailable = async () => {
     const response = await call('?scenario=base')
     expect(response.status).toBe(503)
@@ -144,6 +171,23 @@ describe('public maintenance planning endpoint', () => {
     ['an unknown repair', (data) => void (data.comparison.optimized.unscheduled_job_ids[0] = 'other')],
     ['an unknown technician', (data) => void (data.comparison.optimized.scheduled_jobs[0].technician_id = 'other')],
     ['a missing cost', (data) => void (data.comparison.optimized.expected_downtime_cost = '')],
+    ['an operator directive', extra((payload) => (payload.operator_directives.excluded_job_ids = ['pump']))],
+    ['a donor', extra((payload) => (payload.donors = [{ id: 'donor' }]))],
+    ['a job dependency', extra((payload) => (payload.jobs[0].dependencies = ['pump']))],
+    ['a changed default', extra((payload) => (payload.jobs[2].success_probability_bps = 9_000))],
+    ['an unknown input field', extra((payload) => (payload.new_constraint = 1))],
+    ['an unknown job field', extra((payload) => (payload.jobs[0].new_constraint = 1))],
+    ['a missing default', extra((payload) => delete payload.donors)],
+    ['another decision', extra((payload) => (payload.decision_id = 'other'))],
+    ['another snapshot', (data) => void (data.execution.result.workflow.ingestion.source.snapshot_id = 'other')],
+    [
+      'another capture time',
+      (data) => void (data.execution.result.workflow.ingestion.source.captured_at = '2026-01-01T00:00:00Z'),
+    ],
+    [
+      'an unknown source field',
+      (data) => void Object.assign(data.execution.result.workflow.ingestion.source, { tenant: 'x' }),
+    ],
   ])('shows no result for %s', async (_name, change) => {
     serve(change)
     await unavailable()

@@ -16,7 +16,7 @@ const en = {
   inputs: 'Open repairs',
   team: 'Technicians',
   stock: 'Bearings in stock: {count}',
-  currentPlan: 'Current plan',
+  currentPlan: 'Plan by a simple rule',
   currentRule: 'Rule: {rule}',
   optimizedPlan: 'Optimized plan',
   optimizedNote: 'All repairs, skills, availability and stock considered together.',
@@ -38,7 +38,8 @@ const en = {
   unscheduled: 'Not scheduled',
   noDifference: 'In this scenario the rule and the optimized plan have the same downtime cost.',
   otherRules: 'Downtime cost by rule',
-  otherRulesNote: 'The current plan uses the rule with the lowest downtime cost of the three.',
+  otherRulesNote:
+    'The plan above uses the rule with the lowest downtime cost of the three. It is a comparison rule, not the plan of a real company.',
   scenarios: {
     base: 'One bearing in stock',
     'second-bearing': 'Two bearings in stock',
@@ -80,7 +81,7 @@ const uk: MaintenancePlanningCopy = {
   inputs: 'Відкриті ремонти',
   team: 'Техніки',
   stock: 'Підшипників на складі: {count}',
-  currentPlan: 'Поточний план',
+  currentPlan: 'План за простим правилом',
   currentRule: 'Правило: {rule}',
   optimizedPlan: 'Оптимізований план',
   optimizedNote: 'Усі ремонти, навички, доступність і запас враховано разом.',
@@ -102,7 +103,8 @@ const uk: MaintenancePlanningCopy = {
   unscheduled: 'Не заплановано',
   noDifference: 'У цьому сценарії вартість простою за правилом і за оптимізованим планом однакова.',
   otherRules: 'Вартість простою за правилами',
-  otherRulesNote: 'Поточний план побудовано за тим із трьох правил, яке дає найменшу вартість простою.',
+  otherRulesNote:
+    'План вище побудовано за тим із трьох правил, яке дає найменшу вартість простою. Це правило для порівняння, а не план реальної компанії.',
   scenarios: {
     base: 'Один підшипник на складі',
     'second-bearing': 'Два підшипники на складі',
@@ -143,7 +145,7 @@ const pl: MaintenancePlanningCopy = {
   inputs: 'Otwarte naprawy',
   team: 'Technicy',
   stock: 'Łożyska w magazynie: {count}',
-  currentPlan: 'Obecny plan',
+  currentPlan: 'Plan według prostej reguły',
   currentRule: 'Reguła: {rule}',
   optimizedPlan: 'Plan zoptymalizowany',
   optimizedNote: 'Wszystkie naprawy, umiejętności, dostępność i zapas uwzględnione razem.',
@@ -165,7 +167,8 @@ const pl: MaintenancePlanningCopy = {
   unscheduled: 'Niezaplanowane',
   noDifference: 'W tym scenariuszu koszt przestoju według reguły i w planie zoptymalizowanym jest taki sam.',
   otherRules: 'Koszt przestoju według reguł',
-  otherRulesNote: 'Obecny plan korzysta z tej z trzech reguł, która daje najniższy koszt przestoju.',
+  otherRulesNote:
+    'Powyższy plan korzysta z tej z trzech reguł, która daje najniższy koszt przestoju. To reguła do porównania, a nie plan prawdziwej firmy.',
   scenarios: {
     base: 'Jedno łożysko w magazynie',
     'second-bearing': 'Dwa łożyska w magazynie',

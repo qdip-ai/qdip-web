@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import {
   comparisonSchema,
@@ -13,6 +14,7 @@ import {
 import scenarios from './scenarios.json'
 
 type ScenarioPayload = (typeof scenarios)['base']['payload']
+type ScenarioSource = (typeof scenarios)['base']['source']
 
 /** The API is unreachable, not configured, or returned something other than the predefined scenario. */
 export class MaintenancePlanUnavailable extends Error {
@@ -49,22 +51,31 @@ async function read<T>(path: string, schema: z.ZodType<T>): Promise<T> {
   return parsed.data
 }
 
-/** The API adds default fields, so every predefined field must be present and equal, extras are allowed. */
-function contains(actual: unknown, expected: unknown): boolean {
-  if (Array.isArray(expected))
-    return (
-      Array.isArray(actual) &&
-      actual.length === expected.length &&
-      expected.every((item, index) => contains(actual[index], item))
-    )
-  if (expected && typeof expected === 'object')
-    return (
-      !!actual &&
-      typeof actual === 'object' &&
-      Object.entries(expected).every(([key, value]) => contains((actual as Record<string, unknown>)[key], value))
-    )
-  return actual === expected
+/** The stored input must be the predefined one plus exactly these API defaults; any other field or value is refused. */
+function withApiDefaults(payload: ScenarioPayload) {
+  return {
+    donors: [],
+    operator_directives: { excluded_job_ids: [], required_job_ids: [] },
+    risk_aversion_multiplier: 1,
+    ...payload,
+    jobs: payload.jobs.map((job) => ({
+      dependencies: [],
+      parts: [],
+      workshop_units: 1,
+      execution_cost_units: 0,
+      failure_penalty_units: 0,
+      success_probability_bps: 10_000,
+      ...job,
+    })),
+  }
 }
+
+/** The API writes the same moment as `Z` where the scenario file has `+00:00`. */
+const sameSource = (actual: ScenarioSource, expected: ScenarioSource) =>
+  isDeepStrictEqual(
+    { ...actual, captured_at: Date.parse(actual.captured_at) },
+    { ...expected, captured_at: Date.parse(expected.captured_at) }
+  )
 
 const partsNeeded = (job: ScenarioPayload['jobs'][number]) =>
   (job.parts ?? []).reduce((total, part) => total + part.quantity, 0)
@@ -100,7 +111,15 @@ function planView(plan: ApiPlan, payload: ScenarioPayload): MaintenancePlanView 
 }
 
 export async function readMaintenancePlan(scenario: MaintenanceScenarioId): Promise<MaintenanceView> {
-  const { execution_id: id, payload } = scenarios[scenario] as { execution_id: string; payload: ScenarioPayload }
+  const {
+    execution_id: id,
+    payload,
+    source,
+  } = scenarios[scenario] as {
+    execution_id: string
+    payload: ScenarioPayload
+    source: ScenarioSource
+  }
   const [execution, comparison] = await Promise.all([
     read(`/executions/${id}`, executionSchema),
     read(`/executions/${id}/downtime-comparison`, comparisonSchema),
@@ -109,8 +128,8 @@ export async function readMaintenancePlan(scenario: MaintenanceScenarioId): Prom
   if (
     workflow.execution_id !== id ||
     comparison.execution_id !== id ||
-    workflow.ingestion.source.source_system !== 'synthetic' ||
-    !contains(workflow.ingestion.payload, payload)
+    !sameSource(workflow.ingestion.source, source) ||
+    !isDeepStrictEqual(workflow.ingestion.payload, withApiDefaults(payload))
   )
     throw new MaintenancePlanUnavailable('scenario_mismatch')
   const outcome = runtime.operator_outcome
@@ -147,7 +166,14 @@ const WINDOW_LIMIT = 20
 const MAX_CLIENTS = 5_000
 const windows = new Map<string, { count: number; reset: number }>()
 
-/** Per server instance: bounds one client's requests to the API, and the memory used to count them. */
+/**
+ * Vercel overwrites `x-forwarded-for`, so there it is the real client. Anywhere else a visitor can write
+ * the header, so all visitors share one limit.
+ */
+export const maintenanceClient = (headers: Headers) =>
+  (process.env.VERCEL === '1' && headers.get('x-forwarded-for')?.trim()) || 'shared'
+
+/** Per server instance, not global: bounds one client's requests to the API, and the memory used to count them. */
 export function allowMaintenanceRequest(client: string, now = Date.now()): boolean {
   const current = windows.get(client)
   if (current && current.reset > now) {

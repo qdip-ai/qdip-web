@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { isMaintenanceScenario } from '@/features/maintenance-planning'
 import {
   allowMaintenanceRequest,
+  maintenanceClient,
   MaintenancePlanUnavailable,
   readMaintenancePlan,
 } from '@/features/maintenance-planning/server'
@@ -17,8 +18,7 @@ export async function GET(request: NextRequest) {
   const scenario = query[0]?.[1]
   if (query.length !== 1 || query[0][0] !== 'scenario' || !isMaintenanceScenario(scenario))
     return reply({ error: 'unknown_scenario' }, 400)
-  const client = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
-  if (!allowMaintenanceRequest(client)) return reply({ error: 'rate_limited' }, 429)
+  if (!allowMaintenanceRequest(maintenanceClient(request.headers))) return reply({ error: 'rate_limited' }, 429)
   try {
     return reply(await readMaintenancePlan(scenario))
   } catch (error) {
