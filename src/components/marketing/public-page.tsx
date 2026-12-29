@@ -7,7 +7,7 @@ import { MarketingTrackedLink } from './marketing-analytics'
 import { marketingCopy, type MarketingLocale } from './qdip-copy'
 import { PUBLIC_DEMO_NAMES } from '@/product/public-product-policy'
 import { DecisionInquiryForm } from './decision-inquiry-form'
-import { QdipLogo } from './qdip-logo'
+import { MarketingFooter } from './marketing-footer'
 import { MarketingHeader } from './marketing-header'
 import styles from './qdip-site.module.css'
 import motionStyles from './marketing-cta-motion.module.css'
@@ -336,7 +336,6 @@ const supplyCaseCopy = {
 
 const href = (l: MarketingLocale, path: string) => `${marketingLocaleHref(l)}/${path}`
 function Shell({ locale, slug, children }: { locale: MarketingLocale; slug: string; children: React.ReactNode }) {
-  const x = copy[locale]
   return (
     <DesignSystemProvider
       theme="burgundy"
@@ -346,18 +345,7 @@ function Shell({ locale, slug, children }: { locale: MarketingLocale; slug: stri
       <main id="main-content" lang={locale}>
         <MarketingHeader locale={locale} currentPath={slug} />
         {children}
-        <footer className={styles.footer}>
-          <Link className={styles.logo} href={marketingLocaleHref(locale)} aria-label="QDIP home">
-            <QdipLogo className={styles.logoWordmark} />
-          </Link>
-          <nav aria-label="Footer">
-            <Link href={href(locale, 'how-it-works')}>{marketingCopy[locale].nav[0]}</Link>
-            <Link href={href(locale, 'use-cases')}>{marketingCopy[locale].nav[1]}</Link>
-            <Link href={href(locale, 'core')}>QDIP Core</Link>
-            <Link href={href(locale, 'core/research')}>{x.research}</Link>
-          </nav>
-          <span>© {new Date().getFullYear()} QDIP</span>
-        </footer>
+        <MarketingFooter locale={locale} />
       </main>
     </DesignSystemProvider>
   )
