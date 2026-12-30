@@ -232,23 +232,46 @@ describe('QDIP Zitadel OIDC PKCE', () => {
     )
   })
 
+  it('resolves accounting permission from subject-matched Userinfo even with a complete ID-token profile', async () => {
+    const fetchMock = stubExchange(
+      token({
+        [roleClaim]: undefined,
+        name: 'QA Tester',
+        email: 'qa@qdip.ai',
+        picture: 'https://identity.example.test/avatar.png',
+      }),
+      {
+        sub: 'user-1',
+        [roleClaim]: { qdip_pixel: { [organizationId]: 'qdip.example.test' } },
+      }
+    )
+    const session = await exchangeCode('zitadel-test-auth-code', flow, config)
+    expect(canAccessAccounting(session)).toBe(true)
+    expect(fetchMock.mock.calls.some(([url]) => url === config.userinfo_endpoint)).toBe(true)
+  })
+
   it('does not accept Userinfo roles belonging to another project or grant organization', async () => {
     stubExchange(token({ [roleClaim]: undefined }), {
       sub: 'user-1',
-      [roleClaim]: { studio: { '111111111': 'other.example.test' } },
+      [roleClaim]: { studio: { '111111111': 'other.example.test' }, qdip_pixel: { '111111111': 'other.example.test' } },
       'urn:zitadel:iam:org:project:222222222:roles': {
         studio: { [organizationId]: 'qdip.example.test' },
+        qdip_pixel: { [organizationId]: 'qdip.example.test' },
       },
     })
     const session = await exchangeCode('zitadel-test-auth-code', flow, config)
     expect(session.roles).toEqual([])
+    expect(canAccessAccounting(session)).toBe(false)
     expect(isAllowedSession(session)).toBe(true)
   })
 
   it('rejects Userinfo belonging to a different subject even when it has valid grants', async () => {
     stubExchange(token({ [roleClaim]: undefined }), {
       sub: 'another-user',
-      [roleClaim]: { studio: { [organizationId]: 'qdip.example.test' } },
+      [roleClaim]: {
+        studio: { [organizationId]: 'qdip.example.test' },
+        qdip_pixel: { [organizationId]: 'qdip.example.test' },
+      },
     })
     await expect(exchangeCode('zitadel-test-auth-code', flow, config)).rejects.toThrow('subject mismatch')
   })
@@ -283,10 +306,14 @@ describe('QDIP Zitadel OIDC PKCE', () => {
       sub: 'user-1',
       name: 'QA Tester',
       email: 'qa@qdip.ai',
-      [roleClaim]: { observatory_admin: { [organizationId]: 'qdip.example.test' } },
+      [roleClaim]: {
+        observatory_admin: { [organizationId]: 'qdip.example.test' },
+        qdip_pixel: { [organizationId]: 'qdip.example.test' },
+      },
     })
     const session = await exchangeCode('zitadel-test-auth-code', flow, config)
     expect(session.roles).toEqual(['studio'])
+    expect(canAccessAccounting(session)).toBe(false)
     expect(session.displayName).toBe('QA Tester')
     expect(session.email).toBe('qa@qdip.ai')
     expect(fetchMock.mock.calls.some(([url]) => url === config.userinfo_endpoint)).toBe(true)

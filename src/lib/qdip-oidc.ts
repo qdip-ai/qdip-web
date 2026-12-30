@@ -464,7 +464,11 @@ export async function exchangeCode(code: string, flow: Pending, config: OidcDisc
   })
   if (typeof payload.id_token !== 'string') throw new Error('OIDC ID token missing')
   const session = await verifyIdToken(payload.id_token, flow, config)
-  if (!config.userinfo_endpoint || (session.email && session.displayName && session.picture)) return session
+  if (
+    !config.userinfo_endpoint ||
+    (session.roles.length > 0 && session.email && session.displayName && session.picture)
+  )
+    return session
 
   // Zitadel may assert roles in Userinfo even when they are absent from the ID token.
   // Read only from the discovered, issuer-pinned endpoint using this code exchange's access token.
