@@ -50,7 +50,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: '/accounting',
+        source: '/:page(accounting|panel)',
         headers: [
           { key: 'Cache-Control', value: 'private, no-store, max-age=0, must-revalidate' },
           { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },

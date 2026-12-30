@@ -28,3 +28,7 @@ Illustrative schema only (no real data):
   ]
 }
 ```
+
+## Owner panel
+
+`https://qdip.ai/panel` shows the visit statistics of `gez.qdip.ai` under the same access rule (`src/lib/owner-access.ts`), with the accounting page as its second tab. The server reads `https://gez.qdip.ai/_marks` with `GEZ_STATS_TOKEN`, which must equal `STATS_TOKEN` on the gez service. Marks hold a time, a page language, a time zone and an event name; no IP addresses, cookies or visitor ids.

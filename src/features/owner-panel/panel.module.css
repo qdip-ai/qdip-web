@@ -1,0 +1,197 @@
+.shell {
+  display: grid;
+  gap: 24px;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 20px 20px 64px;
+}
+.shell > * {
+  min-width: 0;
+}
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.logo img {
+  width: 92px;
+  height: auto;
+}
+.tabs,
+.periods {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--qdip-surface);
+}
+.tabs a,
+.periods a {
+  display: grid;
+  min-height: 40px;
+  place-items: center;
+  padding: 0 16px;
+  border-radius: 7px;
+  color: var(--qdip-muted);
+  text-decoration: none;
+}
+.tabs a[aria-current],
+.periods a[aria-current] {
+  color: #fff;
+  background: var(--qdip-button);
+}
+.shell h1 {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.2;
+}
+.shell h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.shell p {
+  margin: 6px 0 0;
+  color: var(--qdip-muted);
+}
+.shell small {
+  color: var(--qdip-muted);
+}
+.shell section {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--qdip-border);
+  border-radius: 12px;
+  background: var(--qdip-surface);
+}
+.shell table {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+}
+.shell th,
+.shell td {
+  padding: 10px 12px 10px 0;
+  border-top: 1px solid var(--qdip-border);
+  text-align: left;
+  vertical-align: top;
+}
+.shell th {
+  color: var(--qdip-muted);
+  font-weight: 500;
+}
+.periods {
+  justify-self: start;
+}
+.tiles,
+.grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.tiles b {
+  display: block;
+  margin-top: 6px;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.tiles span {
+  color: var(--qdip-muted);
+}
+.days {
+  display: flex;
+  height: 160px;
+  align-items: stretch;
+  gap: 2px;
+  margin: 28px 0 0;
+  padding: 0;
+  border-bottom: 1px solid var(--qdip-border);
+  list-style: none;
+}
+.days li {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+}
+.days i {
+  width: 100%;
+  max-width: 24px;
+  border-radius: 4px 4px 0 0;
+  background: var(--qdip-signal);
+}
+.days li:hover i {
+  background: #dd7596;
+}
+.days li > span {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + 4px);
+  display: none;
+  padding: 4px 8px;
+  border: 1px solid var(--qdip-border);
+  border-radius: 6px;
+  background: var(--qdip-surface-raised);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.days li:hover > span {
+  display: block;
+}
+.days li:first-child > span,
+.days li:nth-child(2) > span {
+  left: 0;
+}
+.days li:last-child > span,
+.days li:nth-last-child(2) > span {
+  right: 0;
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  color: var(--qdip-muted);
+  font-size: 13px;
+}
+.bars {
+  display: grid;
+  gap: 14px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.bars div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.bars i {
+  display: block;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 0 4px 4px 0;
+  background: var(--qdip-signal);
+}
+.shell details {
+  margin-top: 16px;
+}
+.shell summary {
+  min-height: 32px;
+  color: var(--qdip-muted);
+  cursor: pointer;
+}
+@media (max-width: 760px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { cookies, headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
+import { PanelShell } from '@/features/owner-panel/panel-shell'
 import { accountingForRequest, totalsByCurrency, type AccountingEntry } from '@/lib/qdip-accounting'
 import { loginUrl, QDIP_SESSION_COOKIE } from '@/lib/qdip-oidc'
 import { PLATFORM_ORIGINS } from '@/routing-config'
@@ -87,20 +88,11 @@ export default async function AccountingPage() {
   if (result.status === 'signin') redirect(loginUrl(PLATFORM_ORIGINS.site + '/accounting'))
   if (result.status === 'denied') notFound()
   if (result.status !== 'ready') {
-    return (
-      <main id="main-content">
-        <h1>Бухгалтерія</h1>
-        <p>Дані витрат недоступні</p>
-      </main>
-    )
+    return <PanelShell current="/accounting" title="Бухгалтерія" note="Дані витрат недоступні" />
   }
   const { products, entries, asOf } = result.ledger
   return (
-    <main id="main-content" lang="uk" style={{ display: 'grid', gap: 24, padding: 16 }}>
-      <header>
-        <h1>Бухгалтерія QDIP</h1>
-        <p>Дані станом на {asOf}</p>
-      </header>
+    <PanelShell current="/accounting" title="Бухгалтерія QDIP" note={`Дані станом на ${asOf}`}>
       {sections.map((section) => (
         <EntryBlock key={section.kind} entries={entries} {...section} />
       ))}
@@ -131,6 +123,6 @@ export default async function AccountingPage() {
           </table>
         </div>
       </section>
-    </main>
+    </PanelShell>
   )
 }
