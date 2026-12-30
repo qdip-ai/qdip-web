@@ -31,7 +31,7 @@ export function PanelShell({
               <QdipLogo inverse />
             </Link>
             <Link href="/panel" prefetch={false} className={styles.path}>
-              /panel
+              .ai/panel
             </Link>
           </div>
           <nav aria-label="Панель" className={styles.tabs}>

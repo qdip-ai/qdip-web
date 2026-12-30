@@ -34,7 +34,7 @@
   height: auto;
 }
 .path {
-  margin-left: -40px;
+  margin-left: -45px;
   color: var(--ds-accent);
   font-size: 1.35rem;
   letter-spacing: -0.025em;
@@ -130,10 +130,10 @@
     width: 132px;
   }
   .path {
-    margin-left: -33px;
+    margin-left: -38px;
     transform: translateY(5px);
   }
   .tabs a {
-    padding: 0 9px;
+    padding: 0 7px;
   }
 }
