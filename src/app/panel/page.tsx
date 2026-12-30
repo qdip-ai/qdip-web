@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { cookies, headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { readablePeriod } from '@/features/owner-panel/cost-period'
-import { Costs } from '@/features/owner-panel/costs'
+import { COST_VIEWS, Costs } from '@/features/owner-panel/costs'
 import { PanelShell } from '@/features/owner-panel/panel-shell'
 import { PERIODS, SITE_NAMES, StatisticsView } from '@/features/owner-panel/statistics-view'
 import { readCostRecords, todayInWarsaw } from '@/lib/cost-records'
@@ -21,7 +21,12 @@ export const metadata: Metadata = {
 export default async function PanelPage({
   searchParams,
 }: {
-  searchParams: Promise<{ days?: string | string[]; site?: string | string[]; view?: string | string[] }>
+  searchParams: Promise<{
+    by?: string | string[]
+    days?: string | string[]
+    site?: string | string[]
+    view?: string | string[]
+  }>
 }) {
   const [requestHeaders, cookieStore, query] = await Promise.all([headers(), cookies(), searchParams])
   const session = cookieStore.get(QDIP_SESSION_COOKIE)?.value
@@ -34,7 +39,12 @@ export default async function PanelPage({
     const result = accountingForRequest(requestHeaders.get('host'), session)
     return result.status === 'ready' ? (
       <PanelShell current="costs" title="Витрати QDIP" note={`Рахунки станом на ${readablePeriod(result.ledger.asOf)}`}>
-        <Costs ledger={result.ledger} stored={await readCostRecords(session)} today={todayInWarsaw()} />
+        <Costs
+          ledger={result.ledger}
+          stored={await readCostRecords(session)}
+          today={todayInWarsaw()}
+          view={COST_VIEWS.find((name) => name === query.by) ?? 'month'}
+        />
       </PanelShell>
     ) : (
       <PanelShell current="costs" title="Витрати QDIP" note="Дані витрат недоступні" />

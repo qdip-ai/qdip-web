@@ -12,6 +12,8 @@ Update the runtime JSON when new authoritative records are received; preserve hi
 
 The owner adds costs on the costs tab: once, or every month from a first payment date. They are kept in `costs.json` on the existing volume of the gez service. The server reads and writes it at `https://gez.qdip.ai/_costs` with the owner's own session cookie, checked like the visit marks below: no separate secret. The variable above stays the read-only source of invoices. A monthly cost is stored as a rule and its payments are worked out when the page is read, so there is no scheduled job. Each change is written as a new file that is swapped in; when the file cannot be read, the page says so and nothing is written. The qdip-web service must stay at one replica.
 
+The tab has three views: months (default), years (`by=year`) and everything (`by=all`). A paid record counts in the month and year where its `period` starts, so an invoice for a range is not divided. A period without a date is listed under "Без дати". Current charges and subscription prices are not payments and are shown only in the third view.
+
 Illustrative schema only (no real data):
 
 ```json

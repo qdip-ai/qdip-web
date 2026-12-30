@@ -8,6 +8,14 @@ const format = (date: string, options: Intl.DateTimeFormatOptions) => {
 }
 const day = (date: string) => format(date, { day: 'numeric', month: 'short', year: 'numeric' })
 
+/** The month or year a record belongs to: an invoice for a range counts where the range starts. Null when unknown. */
+export function periodKey(period: string, by: 'month' | 'year'): string | null {
+  const start = /^(\d{4})(?:-(0[1-9]|1[0-2]))?(?!\d)/.exec(period)
+  if (!start) return null
+  if (by === 'year') return start[1]
+  return start[2] ? `${start[1]}-${start[2]}` : null
+}
+
 /** Ledger periods are free text: known date forms are made readable, anything else stays as written. */
 export function readablePeriod(period: string): string {
   const range = RANGE.exec(period)

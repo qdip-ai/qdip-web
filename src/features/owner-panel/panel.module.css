@@ -76,6 +76,9 @@
   background: var(--qdip-footer);
   box-shadow: var(--well);
 }
+.shell > .periods a {
+  flex: 1;
+}
 .periods a,
 .periods label {
   display: grid;
