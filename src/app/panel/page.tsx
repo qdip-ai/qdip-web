@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { cookies, headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
+import { readablePeriod } from '@/features/owner-panel/cost-period'
 import { Costs } from '@/features/owner-panel/costs'
 import { PanelShell } from '@/features/owner-panel/panel-shell'
 import { PERIODS, SITE_NAMES, StatisticsView } from '@/features/owner-panel/statistics-view'
@@ -31,7 +32,7 @@ export default async function PanelPage({
   if (query.view === 'costs') {
     const result = accountingForRequest(requestHeaders.get('host'), session)
     return result.status === 'ready' ? (
-      <PanelShell current="costs" title="Витрати QDIP" note={`Дані станом на ${result.ledger.asOf}`}>
+      <PanelShell current="costs" title="Витрати QDIP" note={`Дані станом на ${readablePeriod(result.ledger.asOf)}`}>
         <Costs ledger={result.ledger} />
       </PanelShell>
     ) : (
