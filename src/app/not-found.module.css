@@ -1,0 +1,99 @@
+.page {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  min-height: 100vh;
+  min-height: 100svh;
+  grid-template-rows: auto 1fr;
+  color: var(--ds-text);
+}
+
+.page::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: '';
+  pointer-events: none;
+  background: url('/qdip-network.svg') center / cover no-repeat;
+  opacity: 0.18;
+}
+
+.header {
+  display: flex;
+  width: min(100% - var(--ds-space-12), var(--ds-header-content-max));
+  min-height: var(--ds-header-height);
+  align-items: center;
+  margin-inline: auto;
+  border-bottom: 1px solid var(--ds-border);
+}
+
+.header a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.content {
+  display: grid;
+  width: min(100% - var(--ds-space-12), 68rem);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  gap: clamp(var(--ds-space-8), 6vw, var(--ds-space-16));
+  padding-block: clamp(var(--ds-space-10), 8vw, var(--ds-space-24));
+  margin-inline: auto;
+}
+
+.status {
+  margin: 0;
+  color: var(--qdip-signal);
+  font-size: clamp(5rem, 17vw, 13rem);
+  font-weight: var(--ds-weight-heading);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.07em;
+  line-height: 0.9;
+}
+
+.copy {
+  display: grid;
+  justify-items: start;
+  gap: var(--ds-space-5);
+  padding-inline-start: clamp(var(--ds-space-6), 4vw, var(--ds-space-12));
+  border-inline-start: 1px solid var(--ds-border);
+}
+
+.copy h1,
+.copy p {
+  margin: 0;
+}
+
+.copy p {
+  max-width: 34ch;
+  color: var(--ds-text-muted);
+  font-size: var(--ds-text-web);
+  line-height: var(--ds-leading-body);
+}
+
+.copy a {
+  min-height: 48px;
+  margin-top: var(--ds-space-3);
+  text-decoration: none;
+}
+
+@media (max-width: 700px) {
+  .header,
+  .content {
+    width: calc(100% - var(--ds-space-8));
+  }
+
+  .content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .copy {
+    padding-inline-start: 0;
+    padding-block-start: var(--ds-space-6);
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--ds-border);
+  }
+}
