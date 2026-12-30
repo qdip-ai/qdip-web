@@ -3,45 +3,92 @@
   gap: 24px;
   max-width: 1160px;
   margin: 0 auto;
-  padding: 20px 20px 64px;
+  padding: 28px 24px 64px;
+}
+.shell {
+  --light: color-mix(in srgb, var(--qdip-text) 12%, transparent);
+  --shade: color-mix(in srgb, var(--qdip-footer) 70%, transparent);
+  --card: linear-gradient(160deg, var(--qdip-surface-raised), var(--qdip-surface) 55%);
+  --card-shadow: inset 0 1px 0 var(--light), 0 18px 36px -14px var(--shade);
+  /* The gloss of the logo letters: light above, deep burgundy below. */
+  --gloss: linear-gradient(180deg, var(--qdip-signal), var(--qdip-button-hover) 38%, var(--qdip-brand));
+  --gloss-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--qdip-text) 40%, transparent),
+    0 6px 14px -4px color-mix(in srgb, var(--qdip-brand) 80%, transparent);
+  /* The same button level with the surface: no light on the edge, no glow, a faint shade above. */
+  --pressed: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--qdip-brand) 90%, var(--qdip-footer)),
+    color-mix(in srgb, var(--qdip-brand) 80%, var(--qdip-button-hover))
+  );
+  --pressed-shadow: inset 0 1px 4px color-mix(in srgb, var(--qdip-footer) 45%, transparent);
+  --well: inset 0 2px 6px var(--shade);
 }
 .shell > * {
   min-width: 0;
 }
-.bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+.bar.bar {
+  height: var(--ds-header-height);
+  max-width: 1160px;
   justify-content: space-between;
-  gap: 12px 24px;
+}
+.lockup {
+  display: flex;
+  align-items: center;
+  /* The logo file has empty margins: this puts its first letter over the text below. */
+  margin-left: -18px;
 }
 .logo img {
   width: 156px;
   height: auto;
 }
-.tabs,
+.path {
+  margin-left: -45px;
+  color: var(--ds-accent);
+  font-size: 1.35rem;
+  letter-spacing: -0.025em;
+  line-height: 44px;
+  text-decoration: none;
+  /* Puts the text on the baseline of the logo letters. */
+  transform: translateY(7px);
+}
+.tabs {
+  display: flex;
+  align-self: stretch;
+}
+.tabs a {
+  display: grid;
+  place-items: center;
+  padding: 0 14px;
+  border-bottom: 2px solid transparent;
+  color: var(--qdip-muted);
+  text-decoration: none;
+}
+.tabs a[aria-current] {
+  border-color: var(--qdip-signal);
+  color: var(--qdip-text);
+}
 .periods {
   display: flex;
-  flex-wrap: wrap;
   gap: 4px;
   padding: 4px;
-  border-radius: 10px;
-  background: var(--qdip-surface);
+  border-radius: 999px;
+  background: var(--qdip-footer);
+  box-shadow: var(--well);
 }
-.tabs a,
 .periods a {
   display: grid;
   min-height: 40px;
   place-items: center;
   padding: 0 16px;
-  border-radius: 7px;
+  border-radius: 999px;
   color: var(--qdip-muted);
   text-decoration: none;
 }
-.tabs a[aria-current],
 .periods a[aria-current] {
-  color: #fff;
-  background: var(--qdip-button);
+  color: var(--qdip-button-text);
+  background: var(--gloss);
+  box-shadow: var(--gloss-shadow);
 }
 .shell h1 {
   margin: 0;
@@ -61,10 +108,10 @@
 }
 .shell section {
   min-width: 0;
-  padding: 20px;
-  border: 1px solid var(--qdip-border);
-  border-radius: 12px;
-  background: var(--qdip-surface);
+  padding: 24px;
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: var(--card-shadow);
 }
 .shell table {
   width: 100%;
@@ -82,122 +129,23 @@
   color: var(--qdip-muted);
   font-weight: 500;
 }
-.periods {
-  justify-self: start;
-}
-.tiles,
-.grid {
-  display: grid;
-  gap: 16px;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.tiles b {
-  display: block;
-  margin-top: 6px;
-  font-size: 30px;
-  font-weight: 600;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-.tiles span {
-  color: var(--qdip-muted);
-}
-.days {
-  display: flex;
-  height: 160px;
-  align-items: stretch;
-  gap: 2px;
-  margin: 28px 0 0;
-  padding: 0;
-  border-bottom: 1px solid var(--qdip-border);
-  list-style: none;
-}
-.days li {
-  position: relative;
-  display: flex;
-  flex: 1;
-  align-items: flex-end;
-  justify-content: center;
-}
-.days i {
-  width: 100%;
-  max-width: 24px;
-  border-radius: 4px 4px 0 0;
-  background: var(--qdip-signal);
-}
-.days li:hover i {
-  background: #dd7596;
-}
-.days li > span {
-  position: absolute;
-  z-index: 1;
-  bottom: calc(100% + 4px);
-  display: none;
-  padding: 4px 8px;
-  border: 1px solid var(--qdip-border);
-  border-radius: 6px;
-  background: var(--qdip-surface-raised);
-  font-size: 13px;
-  white-space: nowrap;
-}
-.days li:hover > span {
-  display: block;
-}
-.days li:first-child > span,
-.days li:nth-child(2) > span {
-  left: 0;
-}
-.days li:last-child > span,
-.days li:nth-last-child(2) > span {
-  right: 0;
-}
-.axis {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 8px;
-  color: var(--qdip-muted);
-  font-size: 13px;
-}
-.bars {
-  display: grid;
-  gap: 14px;
-  margin: 18px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.bars div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-.bars i {
-  display: block;
-  height: 8px;
-  margin-top: 6px;
-  border-radius: 0 4px 4px 0;
-  background: var(--qdip-signal);
-}
-.shell details {
-  margin-top: 16px;
-}
-.shell summary {
-  min-height: 32px;
-  color: var(--qdip-muted);
-  cursor: pointer;
+@media (max-width: 768px) {
+  .shell {
+    padding-inline: 16px;
+  }
 }
 @media (max-width: 600px) {
+  .lockup {
+    margin-left: -15px;
+  }
   .logo img {
     width: 132px;
   }
-}
-@media (max-width: 760px) {
-  .tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .path {
+    margin-left: -38px;
+    transform: translateY(5px);
   }
-  .grid {
-    grid-template-columns: minmax(0, 1fr);
+  .tabs a {
+    padding: 0 7px;
   }
 }

@@ -1,0 +1,470 @@
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+.siteSelect {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 4px 4px 22px;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: var(--card-shadow);
+}
+.siteSelect h1 {
+  overflow-wrap: anywhere;
+  font-size: clamp(24px, 6.4vw, 34px);
+  letter-spacing: -0.02em;
+  line-height: 40px;
+}
+.chevron {
+  display: grid;
+  /* Same shape and 4px inset as the selected period button. */
+  width: 60px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--qdip-button-text);
+  background: var(--gloss);
+  box-shadow: var(--gloss-shadow);
+}
+.siteSelect select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  cursor: pointer;
+  font-size: 16px;
+  opacity: 0;
+}
+.siteSelect option {
+  color: var(--qdip-text);
+  background: var(--qdip-surface);
+}
+.siteSelect:focus-within {
+  outline: 2px solid var(--qdip-focus);
+  outline-offset: 3px;
+}
+.siteSelect:hover .chevron,
+.table summary:hover .chevron {
+  filter: brightness(1.15);
+}
+.siteSelect[data-pending] {
+  opacity: 0.55;
+}
+
+.hero.hero {
+  --deep: color-mix(in srgb, var(--qdip-brand) 45%, var(--qdip-background));
+  position: relative;
+  padding: 28px 0 20px;
+  overflow: hidden;
+  border-radius: 32px;
+  background:
+    radial-gradient(70% 60% at 88% -8%, color-mix(in srgb, var(--qdip-signal) 85%, transparent), transparent),
+    linear-gradient(155deg, var(--qdip-button-hover), var(--qdip-brand) 42%, var(--deep));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--qdip-focus) 70%, transparent),
+    inset 0 -24px 48px -24px var(--shade),
+    0 28px 56px -20px color-mix(in srgb, var(--qdip-brand) 75%, transparent);
+}
+/* A soft streak of light across the upper edge. */
+.hero::before {
+  position: absolute;
+  top: -150px;
+  left: -12%;
+  width: 78%;
+  height: 230px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, transparent 40%, color-mix(in srgb, var(--qdip-text) 15%, transparent));
+  content: '';
+  pointer-events: none;
+  transform: rotate(-7deg);
+}
+.hero > * {
+  position: relative;
+}
+.hero p,
+.hero .axis {
+  color: color-mix(in srgb, var(--qdip-text) 84%, var(--qdip-focus));
+}
+.figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 20px;
+  padding: 0 24px;
+}
+.figure > b {
+  font-size: clamp(76px, 21vw, 148px);
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  margin-block: -0.08em;
+  color: transparent;
+  background: linear-gradient(180deg, var(--qdip-text) 35%, var(--qdip-focus) 85%);
+  background-clip: text;
+  filter: drop-shadow(0 6px 10px color-mix(in srgb, var(--qdip-footer) 55%, transparent));
+}
+.figure > div {
+  min-width: 0;
+  max-width: 34ch;
+}
+.figure h2 {
+  font-size: 20px;
+}
+.plot {
+  position: relative;
+  height: clamp(150px, 30vw, 240px);
+  margin-top: 20px;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.plot:focus-visible {
+  outline: 2px solid var(--qdip-focus);
+  outline-offset: -2px;
+}
+.plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.area {
+  fill: var(--qdip-signal);
+  opacity: 0.16;
+}
+.line {
+  fill: none;
+  stroke: var(--qdip-focus);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.crosshair {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--qdip-muted);
+  opacity: 0.5;
+  pointer-events: none;
+}
+.dot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid var(--qdip-brand);
+  border-radius: 50%;
+  background: var(--qdip-text);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--qdip-focus) 35%, transparent);
+  pointer-events: none;
+}
+.tooltip {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  display: grid;
+  padding: 8px 12px;
+  border-radius: 14px;
+  color: var(--qdip-muted);
+  background: var(--qdip-background);
+  font-size: 13px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.tooltip b {
+  color: var(--qdip-text);
+  font-size: 15px;
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 24px 0;
+  color: var(--qdip-muted);
+  font-size: 13px;
+}
+
+.sites.sites {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 156px), 1fr));
+  gap: 12px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.sites > p {
+  grid-column: 1 / -1;
+}
+.site {
+  display: grid;
+  min-width: 0;
+  padding-top: 16px;
+  overflow: hidden;
+  border-radius: 24px;
+  color: var(--qdip-text);
+  background: var(--card);
+  box-shadow: var(--card-shadow);
+  text-decoration: none;
+  transition: translate 160ms;
+}
+.site:hover {
+  translate: 0 -3px;
+}
+/* The most visited site stands out. */
+.site:first-child {
+  background: linear-gradient(155deg, var(--qdip-button-hover), var(--qdip-brand) 70%);
+}
+.site:first-child > span {
+  color: var(--qdip-text);
+}
+.site:first-child .area {
+  fill: var(--qdip-focus);
+  opacity: 0.25;
+}
+.site > span,
+.site > b {
+  padding: 0 16px;
+}
+.site > span {
+  overflow: hidden;
+  color: var(--qdip-muted);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.site > b {
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+}
+.site svg {
+  display: block;
+  width: 100%;
+  height: 44px;
+}
+
+.note.note {
+  font-size: 14px;
+}
+.empty.empty {
+  margin-top: 16px;
+}
+
+.journey {
+  margin-top: 20px;
+}
+.journey svg {
+  display: block;
+  width: 100%;
+  height: clamp(96px, 20vw, 168px);
+}
+.journey svg {
+  filter: drop-shadow(0 12px 14px color-mix(in srgb, var(--qdip-brand) 60%, transparent));
+}
+.stopLight {
+  stop-color: var(--qdip-signal);
+}
+.stopMiddle {
+  stop-color: var(--qdip-button-hover);
+}
+.stopDeep {
+  stop-color: var(--qdip-brand);
+}
+.shine {
+  fill: none;
+  stroke: var(--qdip-focus);
+  stroke-linecap: round;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.journey ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.journey li {
+  display: grid;
+  align-content: start;
+}
+.journey li:nth-child(2) {
+  text-align: center;
+}
+.journey li:nth-child(3) {
+  text-align: right;
+}
+.journey b {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.journey span {
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.busiest {
+  display: grid;
+  margin-top: 16px;
+}
+.busiest b {
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.busiest span {
+  color: var(--qdip-muted);
+}
+.hours {
+  display: grid;
+  height: 168px;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 4px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.hours li {
+  display: flex;
+  align-items: flex-end;
+  border-radius: 999px;
+  background: var(--qdip-background);
+  box-shadow: var(--well);
+}
+.hours i {
+  width: 100%;
+  min-height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--qdip-button-hover), var(--qdip-brand) 60%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--qdip-text) 40%, transparent);
+}
+.hours [data-busiest] i {
+  background: var(--gloss);
+  box-shadow: var(--gloss-shadow);
+}
+.hourAxis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 8px;
+  color: var(--qdip-muted);
+  font-size: 13px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.bars {
+  display: grid;
+  gap: 6px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.bars li {
+  position: relative;
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 16px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--qdip-background);
+  box-shadow: var(--well);
+}
+.bars i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--qdip-button-hover), var(--qdip-brand) 60%);
+  box-shadow: var(--gloss-shadow);
+}
+.bars span,
+.bars b {
+  position: relative;
+}
+.bars span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bars b {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.table {
+  padding: 4px 4px 4px 22px;
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: var(--card-shadow);
+}
+.table summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 999px;
+  cursor: pointer;
+  list-style: none;
+}
+.table summary::-webkit-details-marker {
+  display: none;
+}
+/* Only the arrow turns: the button and the light on it stay in place. */
+.table .chevron svg {
+  transition: rotate 160ms;
+}
+.table[open] .chevron svg {
+  rotate: 180deg;
+}
+/* Pressed in while held and for as long as the table or the list is open. */
+.siteSelect:active .chevron,
+.table summary:active .chevron,
+.table[open] .chevron {
+  background: var(--pressed);
+  box-shadow: var(--pressed-shadow);
+}
+/* Kept apart: a browser that does not know :open would drop the whole rule above. */
+.siteSelect:has(select:open) .chevron {
+  background: var(--pressed);
+  box-shadow: var(--pressed-shadow);
+}
+.siteSelect:active .chevron svg,
+.table summary:active .chevron svg,
+.table[open] .chevron svg {
+  translate: 0 1px;
+}
+.table table {
+  width: calc(100% - 18px);
+  margin-bottom: 12px;
+}
+
+@media (max-width: 760px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .plot .line {
+    filter: drop-shadow(0 4px 8px color-mix(in srgb, var(--qdip-footer) 60%, transparent));
+    animation: draw 900ms ease-out both;
+    stroke-dasharray: 1;
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
