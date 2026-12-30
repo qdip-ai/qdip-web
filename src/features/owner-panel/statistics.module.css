@@ -423,13 +423,25 @@
 .table[open] .chevron svg {
   rotate: 180deg;
 }
+/* Pressed in while held and for as long as the table or the list is open. */
 .siteSelect:active .chevron,
-.table summary:active .chevron {
-  background: var(--qdip-brand);
-  box-shadow: var(--well);
+.table summary:active .chevron,
+.table[open] .chevron {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--qdip-brand) 55%, var(--qdip-footer)), var(--qdip-brand));
+  box-shadow:
+    inset 0 3px 7px var(--qdip-footer),
+    inset 0 -1px 0 color-mix(in srgb, var(--qdip-focus) 45%, transparent);
+}
+/* Kept apart: a browser that does not know :open would drop the whole rule above. */
+.siteSelect:has(select:open) .chevron {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--qdip-brand) 55%, var(--qdip-footer)), var(--qdip-brand));
+  box-shadow:
+    inset 0 3px 7px var(--qdip-footer),
+    inset 0 -1px 0 color-mix(in srgb, var(--qdip-focus) 45%, transparent);
 }
 .siteSelect:active .chevron svg,
-.table summary:active .chevron svg {
+.table summary:active .chevron svg,
+.table[open] .chevron svg {
   translate: 0 1px;
 }
 .table table {
