@@ -1,6 +1,6 @@
 # Private accounting
 
-The site route is `https://qdip.ai/accounting`. It accepts only the existing verified QDIP Web session whose verified project/organization role is `qdip_pixel`. An invalid session or a user without this role never receives ledger contents.
+The ledger is the costs tab of the owner panel: `https://qdip.ai/panel?view=costs`. It accepts only the existing verified QDIP Web session whose verified project/organization role is `qdip_pixel`. An invalid session or a user without this role never receives ledger contents.
 
 Configure the non-public runtime variable on the existing qdip-web service:
 
@@ -31,4 +31,4 @@ Illustrative schema only (no real data):
 
 ## Owner panel
 
-`https://qdip.ai/panel` shows the visit statistics of `gez.qdip.ai` under the same access rule (`src/lib/owner-access.ts`), with the accounting page as its second tab. The server reads `https://gez.qdip.ai/_marks` with the owner's own session cookie; gez asks `/api/owner-access` whether that session is the owner's. No separate secret. Marks hold a time, a page language, a time zone and an event name; no IP addresses, cookies or visitor ids.
+`https://qdip.ai/panel` shows the visit statistics of `gez.qdip.ai` under the same access rule (`src/lib/owner-access.ts`), with the ledger as its second tab. The server reads `https://gez.qdip.ai/_marks` with the owner's own session cookie; gez asks `/api/owner-access` whether that session is the owner's. No separate secret. Marks hold a time, a page language, a time zone and an event name; no IP addresses, cookies or visitor ids.

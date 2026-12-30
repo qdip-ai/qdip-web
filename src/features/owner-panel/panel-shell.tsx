@@ -6,8 +6,8 @@ import { DesignSystemProvider } from '@/design-system'
 import styles from './panel.module.css'
 
 const TABS = [
-  { href: '/panel', label: 'Сайт' },
-  { href: '/accounting', label: 'Витрати' },
+  { view: 'site', href: '/panel', label: 'Сайт' },
+  { view: 'costs', href: '/panel?view=costs', label: 'Витрати' },
 ] as const
 
 export function PanelShell({
@@ -16,7 +16,7 @@ export function PanelShell({
   note,
   children,
 }: {
-  current: (typeof TABS)[number]['href']
+  current: (typeof TABS)[number]['view']
   title: string
   note?: string
   children?: ReactNode
@@ -29,8 +29,8 @@ export function PanelShell({
             <QdipLogo inverse />
           </Link>
           <nav aria-label="Панель" className={styles.tabs}>
-            {TABS.map(({ href, label }) => (
-              <Link key={href} href={href} prefetch={false} aria-current={href === current ? 'page' : undefined}>
+            {TABS.map(({ view, href, label }) => (
+              <Link key={href} href={href} prefetch={false} aria-current={view === current ? 'page' : undefined}>
                 {label}
               </Link>
             ))}

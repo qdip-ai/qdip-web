@@ -2,8 +2,10 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { cookies, headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
+import { Costs } from '@/features/owner-panel/costs'
 import { PanelShell } from '@/features/owner-panel/panel-shell'
 import styles from '@/features/owner-panel/panel.module.css'
+import { accountingForRequest } from '@/lib/qdip-accounting'
 import { ownerAccess } from '@/lib/owner-access'
 import { loginUrl, QDIP_SESSION_COOKIE } from '@/lib/qdip-oidc'
 import { siteStatistics, type Count } from '@/lib/site-statistics'
@@ -69,19 +71,35 @@ function Bars({ rows, of }: { rows: Count[]; of?: number }) {
 const named = (names: [string, string][], counts: Record<string, number>): Count[] =>
   names.map(([id, key]) => ({ key, count: counts[id] ?? 0 }))
 
-export default async function PanelPage({ searchParams }: { searchParams: Promise<{ days?: string | string[] }> }) {
+export default async function PanelPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ days?: string | string[]; view?: string | string[] }>
+}) {
   const [requestHeaders, cookieStore, query] = await Promise.all([headers(), cookies(), searchParams])
   const session = cookieStore.get(QDIP_SESSION_COOKIE)?.value
   const access = ownerAccess(requestHeaders.get('host'), session)
-  if (access === 'signin') redirect(loginUrl(PLATFORM_ORIGINS.site + '/panel'))
+  if (access === 'signin')
+    redirect(loginUrl(PLATFORM_ORIGINS.site + (query.view === 'costs' ? '/panel?view=costs' : '/panel')))
   if (access !== 'allowed' || !session) notFound()
+
+  if (query.view === 'costs') {
+    const result = accountingForRequest(requestHeaders.get('host'), session)
+    return result.status === 'ready' ? (
+      <PanelShell current="costs" title="Витрати QDIP" note={`Дані станом на ${result.ledger.asOf}`}>
+        <Costs ledger={result.ledger} />
+      </PanelShell>
+    ) : (
+      <PanelShell current="costs" title="Витрати QDIP" note="Дані витрат недоступні" />
+    )
+  }
 
   const days = PERIODS.find((period) => String(period) === query.days) ?? 30
   const statistics = await siteStatistics(session, days)
   if (!statistics)
     return (
       <PanelShell
-        current="/panel"
+        current="site"
         title="gez.qdip.ai"
         note="Статистика зараз недоступна. Це не означає, що відвідувань не було."
       />
@@ -92,7 +110,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
   const clicked = (target: string) => clicks.find(({ key }) => key === target)?.count ?? 0
   return (
     <PanelShell
-      current="/panel"
+      current="site"
       title="gez.qdip.ai"
       note="Рахуються відвідування, а не люди. Країна визначена за часовим поясом."
     >

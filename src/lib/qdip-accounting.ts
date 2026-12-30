@@ -29,7 +29,7 @@ const ledgerSchema = z
   )
 
 export type AccountingEntry = z.infer<typeof entrySchema>
-type AccountingLedger = z.infer<typeof ledgerSchema>
+export type AccountingLedger = z.infer<typeof ledgerSchema>
 type AccountingResult = { status: 'signin' | 'denied' | 'unavailable' } | { status: 'ready'; ledger: AccountingLedger }
 
 /** The ledger stays in runtime configuration, never the public repository or browser bundle. */
