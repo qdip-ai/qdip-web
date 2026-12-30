@@ -9,7 +9,6 @@
     'future.qdip.ai': 'future',
     'ops.qdip.ai': 'ops',
     'agro.qdip.ai': 'agro',
-    'doctor.qdip.ai': 'doctor',
     'ro.qdip.ai': 'ro',
     'cats.qdip.ai': 'cats',
   }
@@ -32,10 +31,17 @@
   const allowed = () => {
     if (site === 'qdip') return page() !== 'panel'
     if (site !== 'ops') return true
-    // ServiceOps promises statistics only after consent and only on its public pages.
-    if (!/^(home|calculator|demo|order|privacy|terms|dpa|custom-plan)$/.test(page())) return false
+    // Order tracking and request pages belong to the customers of ServiceOps companies.
+    if (/^(track|request)$/.test(page())) return false
+    // ServiceOps: signed-in people only with their permission, others unless they refused statistics.
     try {
-      return localStorage.getItem('serviceops.analytics-consent.v2') === 'accepted'
+      const choice = localStorage.getItem('serviceops.analytics-consent.v2')
+      const signedIn = [sessionStorage, localStorage].some((store) =>
+        Object.keys(store).some((key) => key.startsWith('oidc.user:'))
+      )
+      return signedIn
+        ? choice === 'accepted'
+        : (choice ?? localStorage.getItem('serviceops.analytics-consent.v1')) !== 'rejected'
     } catch {
       return false
     }

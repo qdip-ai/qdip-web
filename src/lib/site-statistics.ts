@@ -11,9 +11,9 @@ const TEST_ZONE = 'Antarctica-Troll'
 
 const lineSchema = z.object({ ts: z.number(), request: z.object({ uri: z.string().max(200) }) })
 const MARK =
-  /^\/_s\/(?:(qdip|studio|observatory|future|ops|agro|doctor|ro|cats)\/)?(en|uk|pl)\/([\w+-]{1,40})\/([a-z0-9-]{1,30})$/
+  /^\/_s\/(?:(qdip|studio|observatory|future|ops|agro|ro|cats)\/)?(en|uk|pl)\/([\w+-]{1,40})\/([a-z0-9-]{1,30})$/
 
-export const SITES = ['gez', 'qdip', 'studio', 'observatory', 'future', 'ops', 'agro', 'doctor', 'ro', 'cats'] as const
+export const SITES = ['gez', 'qdip', 'studio', 'observatory', 'future', 'ops', 'agro', 'ro', 'cats'] as const
 export type Site = (typeof SITES)[number]
 
 export type Count = { key: string; count: number }

@@ -41,7 +41,6 @@ const SITE_NAMES: Record<Site, string> = {
   future: 'future.qdip.ai',
   ops: 'ops.qdip.ai',
   agro: 'agro.qdip.ai',
-  doctor: 'doctor.qdip.ai',
   ro: 'ro.qdip.ai',
   cats: 'cats.qdip.ai',
 }
@@ -57,7 +56,6 @@ const TARGETS: Record<string, string> = {
   studio: 'Studio',
   observatory: 'Observatory',
   agro: 'AgroOps',
-  doctor: 'Model Doctor',
   ro: 'Route Optimizer',
   cats: 'Котячий Картель',
   email: 'Пошта',
@@ -142,7 +140,7 @@ export default async function PanelPage({
       title={title}
       note={
         'Рахуються відвідування, а не люди. Країна визначена за часовим поясом.' +
-        (!site || site === 'ops' ? ' На ops.qdip.ai рахуються лише ті, хто дозволив статистику.' : '')
+        (!site || site === 'ops' ? ' На ops.qdip.ai після входу рахуються лише ті, хто дозволив статистику.' : '')
       }
     >
       <nav aria-label="Сайт" className={styles.periods}>
