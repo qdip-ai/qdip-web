@@ -20,7 +20,9 @@ export function SiteSelect({
   return (
     <div className={styles.siteSelect} data-pending={pending || undefined}>
       <h1>{title}</h1>
-      <ChevronDown size={24} aria-hidden />
+      <span className={styles.chevron}>
+        <ChevronDown size={20} aria-hidden />
+      </span>
       <select
         aria-label="Сайт"
         value={current}

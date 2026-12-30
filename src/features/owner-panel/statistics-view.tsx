@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { area as areaShape, curveMonotoneX, line as lineShape } from 'd3'
+import { ChevronDown } from 'lucide-react'
 import Link from 'next/link'
 import { SITES, type Count, type Site, type SiteStatistics } from '@/lib/site-statistics'
 import panel from './panel.module.css'
@@ -115,7 +116,15 @@ function Journey({ steps }: { steps: { label: string; count: number }[] }) {
   return (
     <div className={styles.journey}>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <path d={`${upper} ${lower}`} />
+        <defs>
+          <linearGradient id="stream" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" className={styles.stopLight} />
+            <stop offset="0.45" className={styles.stopMiddle} />
+            <stop offset="1" className={styles.stopDeep} />
+          </linearGradient>
+        </defs>
+        <path d={`${upper} ${lower}`} fill="url(#stream)" />
+        <path d={upper} className={styles.shine} />
       </svg>
       <ol>
         {steps.map(({ label, count }, i) => (
@@ -138,6 +147,15 @@ function Clock({ hours }: { hours: number[] }) {
   return (
     <div className={styles.clock}>
       <svg viewBox="-120 -120 240 240" role="img" aria-label="Відвідування за годинами доби">
+        <defs>
+          <radialGradient id="dial" cx="0.35" cy="0.25" r="0.9">
+            <stop offset="0" className={styles.stopMiddle} />
+            <stop offset="1" className={styles.stopDeep} />
+          </radialGradient>
+        </defs>
+        <circle r={99} className={styles.face} />
+        <circle r={38} fill="url(#dial)" />
+        <path d="M-27,-19 A33,33 0 0 1 19,-27" className={styles.shine} />
         {hours.map((count, h) => (
           <g key={h} transform={`rotate(${h * 15 + 7.5})`}>
             <title>{`${hour(h)}–${hour((h + 1) % 24)}: ${count} ${visitsWord(count)}`}</title>
@@ -322,7 +340,12 @@ export function StatisticsView({
       </div>
 
       <details className={styles.table}>
-        <summary>Усі дні таблицею</summary>
+        <summary>
+          Усі дні таблицею
+          <span className={styles.chevron}>
+            <ChevronDown size={20} aria-hidden />
+          </span>
+        </summary>
         <table>
           <thead>
             <tr>
