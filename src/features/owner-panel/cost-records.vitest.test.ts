@@ -1,6 +1,3 @@
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
 import { NextRequest, NextResponse } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -16,7 +13,23 @@ import { addCost, removeCost, stopMonthlyCost } from './cost-actions'
 import { attachSession, QDIP_SESSION_COOKIE } from '@/lib/qdip-oidc'
 import { amountInMinor, entriesFrom, nextPayment, readCostRecords, type CostRecords } from '@/lib/cost-records'
 
-let volume: string
+/** Stands in for gez: the same three requests its Caddyfile allows. */
+const files = new Map<string, string>()
+let down = false
+const storage = vi.fn(async (url: string | URL | Request, init: RequestInit = {}) => {
+  const file = String(url).replace('https://gez.qdip.ai/_costs/', '')
+  const reply = (status: number, body: string | null = null) =>
+    new Response(body, { status, headers: { 'X-Costs': '1' } })
+  if (down) return new Response(null, { status: 404 })
+  if (!(init.headers as Record<string, string>).Cookie.endsWith(request.session ?? '-')) return reply(401)
+  if (init.method === 'PUT' && file === 'costs.next.json') return (files.set(file, String(init.body)), reply(201))
+  if (init.method === 'MOVE' && file === 'costs.next.json') {
+    files.set('costs.json', files.get(file) ?? '')
+    files.delete(file)
+    return reply(204)
+  }
+  return files.has(file) ? reply(200, files.get(file)) : reply(404)
+})
 const signIn = (roles: Parameters<typeof attachSession>[2]['roles']) => {
   const response = new NextResponse()
   attachSession(response, new NextRequest('https://qdip.ai/panel'), {
@@ -45,7 +58,7 @@ const form = (values: Record<string, string> = {}) => {
   return data
 }
 const stored = async () => {
-  const result = await readCostRecords()
+  const result = await readCostRecords(request.session ?? '')
   if (result.status !== 'ready') throw new Error(result.status)
   return result.records
 }
@@ -69,9 +82,10 @@ const monthly = (values: Partial<CostRecords['monthly'][number]> = {}): CostReco
 })
 const periods = (records: CostRecords, today: string) => entriesFrom(records, today).map(({ period }) => period)
 
-beforeEach(async () => {
-  volume = await mkdtemp(path.join(tmpdir(), 'costs-'))
-  vi.stubEnv('RAILWAY_VOLUME_MOUNT_PATH', volume)
+beforeEach(() => {
+  files.clear()
+  down = false
+  vi.stubGlobal('fetch', storage)
   vi.stubEnv('ZITADEL_ISSUER', 'https://identity.example.test')
   vi.stubEnv('ZITADEL_CLIENT_ID', 'test-client')
   vi.stubEnv('QDIP_AUTH_COOKIE_SECRET', 'test-cookie-signing-secret-longer-than-32-characters')
@@ -81,9 +95,9 @@ beforeEach(async () => {
   request.host = 'qdip.ai'
   signIn(['qdip_pixel'])
 })
-afterEach(async () => {
+afterEach(() => {
   vi.unstubAllEnvs()
-  await rm(volume, { recursive: true })
+  vi.unstubAllGlobals()
 })
 
 describe('monthly costs', () => {
@@ -137,12 +151,12 @@ describe('cost form', () => {
   it('keeps every record when several are added at once', async () => {
     await Promise.all(Array.from({ length: 12 }, (_, i) => addCost(form({ provider: `P${i}` }))))
     expect((await stored()).payments).toHaveLength(12)
-    expect(await readdir(volume)).toEqual(['costs.json'])
+    expect([...files.keys()]).toEqual(['costs.json'])
   })
 
   it('refuses everyone but the owner, on the site host only', async () => {
     await addCost(form({ repeat: 'monthly' }))
-    const before = await readFile(path.join(volume, 'costs.json'), 'utf8')
+    const before = files.get('costs.json')
     const id = (await stored()).monthly[0].id
     const attempts = async () => {
       for (const attempt of [() => addCost(form()), () => removeCost(`auto:${id}:2026-01`), () => stopMonthlyCost(id)])
@@ -155,7 +169,7 @@ describe('cost form', () => {
     signIn(['qdip_pixel'])
     request.host = 'studio.qdip.ai'
     await attempts()
-    expect(await readFile(path.join(volume, 'costs.json'), 'utf8')).toBe(before)
+    expect(files.get('costs.json')).toBe(before)
   })
 
   it('refuses wrong values', async () => {
@@ -169,15 +183,17 @@ describe('cost form', () => {
       { repeat: 'weekly' },
     ]
     for (const wrong of cases) expect((await addCost(form(wrong))).ok).toBe(false)
-    expect(await readdir(volume)).toEqual([])
+    expect([...files.keys()]).toEqual([])
   })
 
-  it('never overwrites a file it cannot read, and says when there is no storage', async () => {
-    await writeFile(path.join(volume, 'costs.json'), '{broken')
+  it('writes nothing when the stored file is broken or the storage does not answer', async () => {
+    files.set('costs.json', '{broken')
     expect((await addCost(form())).ok).toBe(false)
-    expect(await readFile(path.join(volume, 'costs.json'), 'utf8')).toBe('{broken')
-    vi.stubEnv('RAILWAY_VOLUME_MOUNT_PATH', '')
-    expect(await readCostRecords()).toEqual({ status: 'off' })
+    expect(files.get('costs.json')).toBe('{broken')
+    files.clear()
+    down = true
+    expect(await readCostRecords(request.session ?? '')).toEqual({ status: 'unavailable' })
     expect((await addCost(form())).ok).toBe(false)
+    expect(files.size).toBe(0)
   })
 })

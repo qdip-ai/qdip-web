@@ -34,7 +34,7 @@ export default async function PanelPage({
     const result = accountingForRequest(requestHeaders.get('host'), session)
     return result.status === 'ready' ? (
       <PanelShell current="costs" title="Витрати QDIP" note={`Рахунки станом на ${readablePeriod(result.ledger.asOf)}`}>
-        <Costs ledger={result.ledger} stored={await readCostRecords()} today={todayInWarsaw()} />
+        <Costs ledger={result.ledger} stored={await readCostRecords(session)} today={todayInWarsaw()} />
       </PanelShell>
     ) : (
       <PanelShell current="costs" title="Витрати QDIP" note="Дані витрат недоступні" />

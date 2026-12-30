@@ -1,10 +1,8 @@
 import 'server-only'
 
-import { randomUUID } from 'node:crypto'
-import { mkdir, open, readFile, rename } from 'node:fs/promises'
-import path from 'node:path'
 import { z } from 'zod'
 import type { AccountingEntry } from '@/lib/qdip-accounting'
+import { QDIP_SESSION_COOKIE } from '@/lib/qdip-oidc'
 
 const date = z.iso.date()
 const common = {
@@ -85,48 +83,49 @@ export function entriesFrom({ payments, monthly }: CostRecords, today: string): 
   ].sort((a, b) => b.period.localeCompare(a.period))
 }
 
-/** Railway sets this variable by itself when a volume is attached to the service. */
-const recordsFile = () => {
-  const volume = process.env.RAILWAY_VOLUME_MOUNT_PATH
-  return volume ? path.join(volume, 'costs.json') : null
-}
+const COSTS_URL = 'https://gez.qdip.ai/_costs'
 
-export type RecordsResult = { status: 'off' | 'broken' } | { status: 'ready'; records: CostRecords }
+export type RecordsResult = { status: 'unavailable' } | { status: 'ready'; records: CostRecords }
 
-/** A file that cannot be read is reported, never replaced with an empty one. */
-export async function readCostRecords(): Promise<RecordsResult> {
-  const file = recordsFile()
-  if (!file) return { status: 'off' }
+/** The file is on the volume of gez, which asks /api/owner-access about this very session. */
+const request = (session: string, file: string, init: RequestInit = {}) =>
+  fetch(`${COSTS_URL}/${file}`, {
+    ...init,
+    headers: { ...init.headers, Cookie: `${QDIP_SESSION_COOKIE}=${session}` },
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(8000),
+  })
+
+/** Only a "no such file" that comes from the cost storage itself means an empty list; anything else is a failure. */
+export async function readCostRecords(session: string): Promise<RecordsResult> {
   try {
-    const parsed = recordsSchema.safeParse(JSON.parse(await readFile(file, 'utf8')))
-    return parsed.success ? { status: 'ready', records: parsed.data } : { status: 'broken' }
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'ENOENT'
-      ? { status: 'ready', records: { version: 1, payments: [], monthly: [] } }
-      : { status: 'broken' }
+    const response = await request(session, 'costs.json')
+    if (response.status === 404 && response.headers.get('x-costs') === '1')
+      return { status: 'ready', records: { version: 1, payments: [], monthly: [] } }
+    if (!response.ok) return { status: 'unavailable' }
+    const parsed = recordsSchema.safeParse(await response.json())
+    return parsed.success ? { status: 'ready', records: parsed.data } : { status: 'unavailable' }
+  } catch {
+    return { status: 'unavailable' }
   }
 }
 
 let queue: Promise<unknown> = Promise.resolve()
 
-/** Changes run one after another, and the file is swapped whole: a crash leaves the previous version. */
-export function changeCostRecords(change: (records: CostRecords) => CostRecords): Promise<boolean> {
+/** Changes run one after another. The new file is written beside the old one and then swapped in. */
+export function changeCostRecords(session: string, change: (records: CostRecords) => CostRecords): Promise<boolean> {
   const run = async () => {
-    const file = recordsFile()
-    const current = await readCostRecords()
-    if (!file || current.status !== 'ready') return false
-    const next = recordsSchema.parse(change(current.records))
-    await mkdir(path.dirname(file), { recursive: true })
-    const draft = `${file}.${randomUUID()}.tmp`
-    const handle = await open(draft, 'wx', 0o600)
-    try {
-      await handle.writeFile(JSON.stringify(next))
-      await handle.sync()
-    } finally {
-      await handle.close()
-    }
-    await rename(draft, file)
-    return true
+    const current = await readCostRecords(session)
+    if (current.status !== 'ready') return false
+    const body = JSON.stringify(recordsSchema.parse(change(current.records)))
+    const written = await request(session, 'costs.next.json', { method: 'PUT', body })
+    if (!written.ok) return false
+    const swapped = await request(session, 'costs.next.json', {
+      method: 'MOVE',
+      headers: { Destination: '/_costs/costs.json', Overwrite: 'T' },
+    })
+    return swapped.ok
   }
   const result = queue.then(run)
   queue = result.catch(() => undefined)

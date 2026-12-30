@@ -13,15 +13,20 @@ const refused: CostResult = { ok: false, message: 'Немає доступу. У
 const notSaved: CostResult = { ok: false, message: 'Не збережено: сховище витрат недоступне.' }
 
 /** Every action checks the owner again: an action can be called without opening the page. */
-async function ownerLedger() {
+async function owner() {
   const [requestHeaders, cookieStore] = await Promise.all([headers(), cookies()])
-  const result = accountingForRequest(requestHeaders.get('host'), cookieStore.get(QDIP_SESSION_COOKIE)?.value)
-  return result.status === 'ready' ? result.ledger : null
+  const session = cookieStore.get(QDIP_SESSION_COOKIE)?.value
+  const result = accountingForRequest(requestHeaders.get('host'), session)
+  return result.status === 'ready' && session ? { session, products: result.ledger.products } : null
 }
 
-async function save(change: Parameters<typeof changeCostRecords>[0], message: string): Promise<CostResult> {
+async function save(
+  session: string,
+  change: Parameters<typeof changeCostRecords>[1],
+  message: string
+): Promise<CostResult> {
   try {
-    if (!(await changeCostRecords(change))) return notSaved
+    if (!(await changeCostRecords(session, change))) return notSaved
   } catch {
     console.error('cost_records', { status: 'write_error' })
     return notSaved
@@ -41,8 +46,8 @@ const formSchema = z.object({
 })
 
 export async function addCost(form: FormData): Promise<CostResult> {
-  const ledger = await ownerLedger()
-  if (!ledger) return refused
+  const access = await owner()
+  if (!access) return refused
   const parsed = formSchema.safeParse(Object.fromEntries(form))
   if (!parsed.success) return { ok: false, message: 'Заповніть назву, суму й дату.' }
   const { repeat, provider, amount, currency, date, note } = parsed.data
@@ -54,12 +59,17 @@ export async function addCost(form: FormData): Promise<CostResult> {
   if (repeat === 'once' && date > today)
     return { ok: false, message: 'Ця дата ще не настала. Разову витрату додають, коли її сплачено.' }
   const product = parsed.data.product || null
-  if (product && !ledger.products.includes(product)) return { ok: false, message: 'Такого продукту немає.' }
+  if (product && !access.products.includes(product)) return { ok: false, message: 'Такого продукту немає.' }
 
   const record = { id: randomUUID(), provider, currency, amountMinor, product, note }
   return repeat === 'once'
-    ? save((records) => ({ ...records, payments: [...records.payments, { ...record, date }] }), 'Витрату додано.')
+    ? save(
+        access.session,
+        (records) => ({ ...records, payments: [...records.payments, { ...record, date }] }),
+        'Витрату додано.'
+      )
     : save(
+        access.session,
         (records) => ({
           ...records,
           monthly: [...records.monthly, { ...record, from: date, until: null, skipped: [] }],
@@ -69,13 +79,15 @@ export async function addCost(form: FormData): Promise<CostResult> {
 }
 
 export async function removeCost(entryId: string): Promise<CostResult> {
-  if (!(await ownerLedger())) return refused
+  const access = await owner()
+  if (!access) return refused
   if (typeof entryId !== 'string') return notSaved
-  return save((records) => removeRecord(records, entryId), 'Видалено.')
+  return save(access.session, (records) => removeRecord(records, entryId), 'Видалено.')
 }
 
 export async function stopMonthlyCost(id: string): Promise<CostResult> {
-  if (!(await ownerLedger())) return refused
+  const access = await owner()
+  if (!access) return refused
   if (typeof id !== 'string') return notSaved
-  return save((records) => stopMonthly(records, id, todayInWarsaw()), 'Зупинено.')
+  return save(access.session, (records) => stopMonthly(records, id, todayInWarsaw()), 'Зупинено.')
 }

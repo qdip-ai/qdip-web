@@ -10,7 +10,7 @@ Update the runtime JSON when new authoritative records are received; preserve hi
 
 ## Costs added in the panel
 
-The owner adds costs on the costs tab: once, or every month from a first payment date. They are kept in `costs.json` on the volume attached to the qdip-web service (`RAILWAY_VOLUME_MOUNT_PATH`, set by Railway); without a volume the form is not shown. The variable above stays the read-only source of invoices. A monthly cost is stored as a rule and its payments are worked out when the page is read, so there is no scheduled job. Each change is written to a new file that replaces the old one; a file that cannot be read is reported and never overwritten. The service must stay at one replica.
+The owner adds costs on the costs tab: once, or every month from a first payment date. They are kept in `costs.json` on the existing volume of the gez service. The server reads and writes it at `https://gez.qdip.ai/_costs` with the owner's own session cookie, checked like the visit marks below: no separate secret. The variable above stays the read-only source of invoices. A monthly cost is stored as a rule and its payments are worked out when the page is read, so there is no scheduled job. Each change is written as a new file that is swapped in; when the file cannot be read, the page says so and nothing is written. The qdip-web service must stay at one replica.
 
 Illustrative schema only (no real data):
 
