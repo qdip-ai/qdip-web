@@ -19,6 +19,11 @@ export type Site = (typeof SITES)[number]
 export type Count = { key: string; count: number }
 export type SiteStatistics = {
   visits: number
+  /** Visits in the period of the same length before; null while it is not fully recorded yet. */
+  previous: number | null
+  /** Visits by hour of the day, Warsaw time. */
+  hours: number[]
+  siteDaily: Record<Site, number[]>
   pages: number
   finished: number
   forms: number
@@ -66,18 +71,25 @@ export function countryOf(mark: string): string {
 }
 
 const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: DAY_ZONE, dateStyle: 'short' })
+const hourFormat = new Intl.DateTimeFormat('en-GB', { timeZone: DAY_ZONE, hour: '2-digit', hourCycle: 'h23' })
 const sorted = (counts: Map<string, number>): Count[] =>
   [...counts].map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key))
 
 /** Without a site, sums all of them. */
 export function summarizeMarks(log: string, days: number, now: Date, site?: Site): SiteStatistics {
   const today = new Date(`${dayFormat.format(now)}T12:00:00Z`).getTime()
-  const daily = new Map(
-    Array.from({ length: days }, (_, i) => [
-      new Date(today - (days - 1 - i) * 86_400_000).toISOString().slice(0, 10),
-      0,
-    ])
-  )
+  const dayAgo = (n: number) => new Date(today - n * 86_400_000).toISOString().slice(0, 10)
+  const daily = new Map(Array.from({ length: days }, (_, i) => [dayAgo(days - 1 - i), 0]))
+  const dayIndex = new Map([...daily.keys()].map((day, i) => [day, i]))
+  const firstDay = dayAgo(days - 1)
+  const previousFirstDay = dayAgo(2 * days - 1)
+  let earliestDay = '9999'
+  let previous = 0
+  const hours = Array<number>(24).fill(0)
+  const siteDaily = Object.fromEntries(SITES.map((name) => [name, Array<number>(days).fill(0)])) as Record<
+    Site,
+    number[]
+  >
   const languages = new Map<string, number>()
   const countries = new Map<string, number>()
   const events = new Map<string, number>()
@@ -98,13 +110,20 @@ export function summarizeMarks(log: string, days: number, now: Date, site?: Site
     const time = parsed.data.ts * 1000
     if (!Number.isFinite(time) || Math.abs(time) > 8e15) continue
     const day = dayFormat.format(time)
-    if (!daily.has(day)) continue
     const [, source = 'gez', language, zone, event] = mark
-    if (event === 'visit') add(sites, source)
+    if (day < earliestDay) earliestDay = day
+    if (event === 'visit' && day >= previousFirstDay && day < firstDay && (!site || source === site)) previous++
+    const index = dayIndex.get(day)
+    if (index === undefined) continue
+    if (event === 'visit') {
+      add(sites, source)
+      siteDaily[source as Site][index]++
+    }
     if (site && source !== site) continue
     add(events, event)
     if (event === 'visit') {
       add(daily, day)
+      hours[Number(hourFormat.format(time))]++
       add(languages, language)
       add(countries, countryOf(zone))
     }
@@ -120,6 +139,9 @@ export function summarizeMarks(log: string, days: number, now: Date, site?: Site
   const visits = events.get('visit') ?? 0
   return {
     visits,
+    previous: earliestDay <= previousFirstDay ? previous : null,
+    hours,
+    siteDaily,
     pages: visits + (events.get('again') ?? 0),
     finished: (events.get('see-about') ?? 0) + (events.get('end') ?? 0),
     // gez has no form of its own: there it is the clicks that lead to the form.

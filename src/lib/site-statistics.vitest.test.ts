@@ -72,6 +72,22 @@ describe('site statistics', () => {
     expect(summarizeMarks(log, 7, now, 'gez')).toMatchObject({ visits: 1, forms: 1, finished: 0 })
   })
 
+  it('compares with the previous period only when it was recorded in full', () => {
+    const recent = [
+      line('/_s/uk/Europe-Warsaw/visit', '2026-12-30T20:30:00Z'),
+      line('/_s/qdip/uk/Europe-Warsaw/visit', '2026-12-22T10:00:00Z'),
+      line('/_s/uk/Europe-Warsaw/visit', '2026-12-20T10:00:00Z'),
+    ]
+    const late = new Date('2026-12-30T21:00:00Z')
+    expect(summarizeMarks(recent.join('\n'), 7, late).previous).toBeNull()
+    const full = [...recent, line('/_s/uk/Europe-Warsaw/see-top', '2026-12-17T10:00:00Z')].join('\n')
+    const all = summarizeMarks(full, 7, late)
+    expect(all.previous).toBe(2)
+    expect(all.hours[21]).toBe(1)
+    expect(all.siteDaily.gez).toEqual([0, 0, 0, 0, 0, 0, 1])
+    expect(summarizeMarks(full, 7, late, 'qdip').previous).toBe(1)
+  })
+
   it('puts a visit after midnight in Warsaw on the new day and ignores older days', () => {
     const result = summarizeMarks(
       [

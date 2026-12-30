@@ -1,0 +1,343 @@
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+.siteSelect {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  min-height: 48px;
+  align-items: center;
+  gap: 10px;
+  border-radius: 8px;
+}
+.siteSelect h1 {
+  overflow-wrap: anywhere;
+  font-size: clamp(28px, 7.5vw, 40px);
+  letter-spacing: -0.02em;
+}
+.siteSelect svg {
+  flex: none;
+  color: var(--qdip-signal);
+}
+.siteSelect select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  cursor: pointer;
+  font-size: 16px;
+  opacity: 0;
+}
+.siteSelect option {
+  color: var(--qdip-text);
+  background: var(--qdip-surface);
+}
+.siteSelect:focus-within {
+  outline: 2px solid var(--qdip-focus);
+  outline-offset: 6px;
+}
+.siteSelect:hover svg {
+  color: var(--qdip-text);
+}
+.siteSelect[data-pending] {
+  opacity: 0.55;
+}
+
+.hero.hero {
+  padding: 28px 0 20px;
+  overflow: hidden;
+  border-color: #55303f;
+  background: radial-gradient(120% 90% at 100% 0%, #4a1a2d 0%, #2a1c25 46%, var(--qdip-surface) 100%);
+}
+.figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 20px;
+  padding: 0 24px;
+}
+.figure > b {
+  font-size: clamp(76px, 21vw, 148px);
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  line-height: 0.84;
+}
+.figure > div {
+  min-width: 0;
+  max-width: 34ch;
+}
+.figure h2 {
+  font-size: 20px;
+}
+.plot {
+  position: relative;
+  height: clamp(150px, 30vw, 240px);
+  margin-top: 20px;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.plot:focus-visible {
+  outline: 2px solid var(--qdip-focus);
+  outline-offset: -2px;
+}
+.plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.area {
+  fill: var(--qdip-signal);
+  opacity: 0.16;
+}
+.line {
+  fill: none;
+  stroke: #e0708f;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.crosshair {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--qdip-muted);
+  opacity: 0.5;
+  pointer-events: none;
+}
+.dot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid #2a1c25;
+  border-radius: 50%;
+  background: #f3a9bd;
+  pointer-events: none;
+}
+.tooltip {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  display: grid;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--qdip-muted);
+  background: var(--qdip-background);
+  font-size: 13px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.tooltip b {
+  color: var(--qdip-text);
+  font-size: 15px;
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 24px 0;
+  color: var(--qdip-muted);
+  font-size: 13px;
+}
+
+.sites.sites {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 156px), 1fr));
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.sites > p {
+  grid-column: 1 / -1;
+}
+.site {
+  display: grid;
+  min-width: 0;
+  padding-top: 16px;
+  overflow: hidden;
+  border-radius: 12px;
+  color: var(--qdip-text);
+  background: var(--qdip-surface);
+  text-decoration: none;
+  transition: background 160ms;
+}
+.site:hover {
+  background: var(--qdip-surface-raised);
+}
+.site > span,
+.site > b {
+  padding: 0 16px;
+}
+.site > span {
+  overflow: hidden;
+  color: var(--qdip-muted);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.site > b {
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+}
+.site svg {
+  display: block;
+  width: 100%;
+  height: 44px;
+}
+
+.card.card {
+  padding: 24px;
+  border: 0;
+}
+.note.note {
+  font-size: 14px;
+}
+.empty.empty {
+  margin-top: 16px;
+}
+
+.journey {
+  margin-top: 20px;
+}
+.journey svg {
+  display: block;
+  width: 100%;
+  height: clamp(96px, 20vw, 168px);
+}
+.journey path {
+  fill: var(--qdip-button-hover);
+}
+.journey ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.journey li {
+  display: grid;
+  align-content: start;
+}
+.journey li:nth-child(2) {
+  text-align: center;
+}
+.journey li:nth-child(3) {
+  text-align: right;
+}
+.journey b {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.journey span {
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.clock {
+  display: grid;
+  justify-items: center;
+}
+.clock svg {
+  width: min(100%, 300px);
+  height: auto;
+}
+.clock line {
+  stroke-linecap: round;
+  stroke-width: 7px;
+}
+.clock .tick {
+  stroke: var(--qdip-border);
+}
+.clock .ray {
+  stroke: var(--qdip-signal);
+}
+.clock .busiest {
+  stroke: #f3a9bd;
+}
+.clock text {
+  fill: var(--qdip-muted);
+  dominant-baseline: central;
+  font-size: 12px;
+  text-anchor: middle;
+}
+.clock .clockValue {
+  fill: var(--qdip-text);
+  font-size: 25px;
+  font-weight: 600;
+}
+.clock p {
+  text-align: center;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.bars {
+  display: grid;
+  gap: 6px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.bars li {
+  position: relative;
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--qdip-background);
+}
+.bars i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--qdip-button);
+}
+.bars span,
+.bars b {
+  position: relative;
+}
+.bars span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bars b {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.table summary {
+  min-height: 32px;
+  color: var(--qdip-muted);
+  cursor: pointer;
+}
+
+@media (max-width: 760px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .plot .line {
+    animation: draw 900ms ease-out both;
+    stroke-dasharray: 1;
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}

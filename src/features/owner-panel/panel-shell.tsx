@@ -18,17 +18,22 @@ export function PanelShell({
   children,
 }: {
   current: (typeof TABS)[number]['view']
-  title: string
+  title?: string
   note?: string
   children?: ReactNode
 }) {
   return (
     <DesignSystemProvider theme="burgundy" mode="dark" className={burgundyStyles.theme}>
-      <main id="main-content" lang="uk" className={styles.shell}>
-        <div className={styles.bar}>
-          <Link href="/uk" aria-label="QDIP" className={styles.logo}>
-            <QdipLogo inverse />
-          </Link>
+      <header lang="uk" className="ds-product-header">
+        <div className={`ds-product-header-inner ${styles.bar}`}>
+          <div className={styles.lockup}>
+            <Link href="/uk" aria-label="QDIP" className={styles.logo}>
+              <QdipLogo inverse />
+            </Link>
+            <Link href="/panel" prefetch={false} className={styles.path}>
+              /panel
+            </Link>
+          </div>
           <nav aria-label="Панель" className={styles.tabs}>
             {TABS.map(({ view, href, label }) => (
               <Link key={href} href={href} prefetch={false} aria-current={view === current ? 'page' : undefined}>
@@ -37,10 +42,14 @@ export function PanelShell({
             ))}
           </nav>
         </div>
-        <header>
-          <h1>{title}</h1>
-          {note ? <p>{note}</p> : null}
-        </header>
+      </header>
+      <main id="main-content" lang="uk" className={styles.shell}>
+        {title ? (
+          <header>
+            <h1>{title}</h1>
+            {note ? <p>{note}</p> : null}
+          </header>
+        ) : null}
         {children}
         <OwnDevice />
       </main>
