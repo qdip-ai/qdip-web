@@ -667,3 +667,22 @@
 .monthly li > b {
   white-space: nowrap;
 }
+
+.group {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 14px;
+  margin-right: 14px;
+}
+.group > span {
+  font-variant-numeric: tabular-nums;
+}
+.groupBody {
+  padding: 0 18px 18px 0;
+}
+.groupBody > .provider:first-child {
+  margin-top: 16px;
+}
