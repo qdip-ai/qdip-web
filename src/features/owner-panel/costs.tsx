@@ -1,15 +1,4 @@
-import type { Metadata } from 'next'
-import { cookies, headers } from 'next/headers'
-import { notFound, redirect } from 'next/navigation'
-import { accountingForRequest, totalsByCurrency, type AccountingEntry } from '@/lib/qdip-accounting'
-import { loginUrl, QDIP_SESSION_COOKIE } from '@/lib/qdip-oidc'
-import { PLATFORM_ORIGINS } from '@/routing-config'
-
-export const dynamic = 'force-dynamic'
-export const metadata: Metadata = {
-  title: 'Бухгалтерія',
-  robots: { index: false, follow: false, noarchive: true },
-}
+import { totalsByCurrency, type AccountingEntry, type AccountingLedger } from '@/lib/qdip-accounting'
 
 const sections: { kind: AccountingEntry['kind']; title: string; empty: string }[] = [
   { kind: 'paid', title: 'Оплачені рахунки', empty: 'Немає підтверджених платежів' },
@@ -81,26 +70,9 @@ function EntryBlock({
   )
 }
 
-export default async function AccountingPage() {
-  const [requestHeaders, cookieStore] = await Promise.all([headers(), cookies()])
-  const result = accountingForRequest(requestHeaders.get('host'), cookieStore.get(QDIP_SESSION_COOKIE)?.value)
-  if (result.status === 'signin') redirect(loginUrl(PLATFORM_ORIGINS.site + '/accounting'))
-  if (result.status === 'denied') notFound()
-  if (result.status !== 'ready') {
-    return (
-      <main id="main-content">
-        <h1>Бухгалтерія</h1>
-        <p>Дані витрат недоступні</p>
-      </main>
-    )
-  }
-  const { products, entries, asOf } = result.ledger
+export function Costs({ ledger: { products, entries } }: { ledger: AccountingLedger }) {
   return (
-    <main id="main-content" lang="uk" style={{ display: 'grid', gap: 24, padding: 16 }}>
-      <header>
-        <h1>Бухгалтерія QDIP</h1>
-        <p>Дані станом на {asOf}</p>
-      </header>
+    <>
       {sections.map((section) => (
         <EntryBlock key={section.kind} entries={entries} {...section} />
       ))}
@@ -131,6 +103,6 @@ export default async function AccountingPage() {
           </table>
         </div>
       </section>
-    </main>
+    </>
   )
 }
