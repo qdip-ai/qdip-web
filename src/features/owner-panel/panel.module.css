@@ -28,6 +28,8 @@
 .lockup {
   display: flex;
   align-items: center;
+  /* The logo file has empty margins: this puts its first letter over the text below. */
+  margin-left: -18px;
 }
 .logo img {
   width: 156px;
@@ -126,6 +128,9 @@
   }
 }
 @media (max-width: 600px) {
+  .lockup {
+    margin-left: -15px;
+  }
   .logo img {
     width: 132px;
   }
