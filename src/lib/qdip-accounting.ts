@@ -1,8 +1,7 @@
 import 'server-only'
 
 import { z } from 'zod'
-import { canAccessAccounting, getQdipSession } from '@/lib/qdip-oidc'
-import { isSurfaceHost } from '@/routing-config'
+import { ownerAccess } from '@/lib/owner-access'
 
 const text = z.string().trim().min(1).max(500)
 const entrySchema = z.object({
@@ -30,16 +29,13 @@ const ledgerSchema = z
   )
 
 export type AccountingEntry = z.infer<typeof entrySchema>
-type AccountingLedger = z.infer<typeof ledgerSchema>
+export type AccountingLedger = z.infer<typeof ledgerSchema>
 type AccountingResult = { status: 'signin' | 'denied' | 'unavailable' } | { status: 'ready'; ledger: AccountingLedger }
 
 /** The ledger stays in runtime configuration, never the public repository or browser bundle. */
 export function accountingForRequest(host: string | null, signedSession: string | undefined): AccountingResult {
-  if (!host || /[,\s@/?#]/.test(host) || !isSurfaceHost('site', host)) return { status: 'denied' }
-
-  const session = getQdipSession(signedSession)
-  if (!session) return { status: 'signin' }
-  if (!canAccessAccounting(session)) return { status: 'denied' }
+  const access = ownerAccess(host, signedSession)
+  if (access !== 'allowed') return { status: access }
 
   const raw = process.env.QDIP_ACCOUNTING_LEDGER
   if (!raw || raw.length > 500_000) return { status: 'unavailable' }
