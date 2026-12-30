@@ -16,12 +16,13 @@
   gap: 12px 24px;
 }
 .logo img {
-  width: 92px;
+  width: 156px;
   height: auto;
 }
 .tabs,
 .periods {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 4px;
   border-radius: 10px;
@@ -186,6 +187,11 @@
   min-height: 32px;
   color: var(--qdip-muted);
   cursor: pointer;
+}
+@media (max-width: 600px) {
+  .logo img {
+    width: 132px;
+  }
 }
 @media (max-width: 760px) {
   .tiles {

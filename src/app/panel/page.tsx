@@ -8,7 +8,7 @@ import styles from '@/features/owner-panel/panel.module.css'
 import { accountingForRequest } from '@/lib/qdip-accounting'
 import { ownerAccess } from '@/lib/owner-access'
 import { loginUrl, QDIP_SESSION_COOKIE } from '@/lib/qdip-oidc'
-import { siteStatistics, type Count } from '@/lib/site-statistics'
+import { SITES, siteStatistics, type Count, type Site } from '@/lib/site-statistics'
 import { PLATFORM_ORIGINS } from '@/routing-config'
 
 export const dynamic = 'force-dynamic'
@@ -33,12 +33,35 @@ const SCENARIOS: [string, string][] = [
   ['4', 'Негативна тенденція'],
   ['5', 'Банкрутство'],
 ]
+const SITE_NAMES: Record<Site, string> = {
+  gez: 'gez.qdip.ai',
+  qdip: 'qdip.ai',
+  studio: 'studio.qdip.ai',
+  observatory: 'observatory.qdip.ai',
+  future: 'future.qdip.ai',
+  ops: 'ops.qdip.ai',
+  agro: 'agro.qdip.ai',
+  doctor: 'doctor.qdip.ai',
+  ro: 'ro.qdip.ai',
+  cats: 'cats.qdip.ai',
+}
+const PAGE_NAMES: Record<string, string> = { home: 'Головна', other: 'Інші сторінки' }
 const TARGETS: Record<string, string> = {
   form: 'Форма «Описати проблему»',
   linkedin: 'LinkedIn',
   qdip: 'QDIP',
   serviceops: 'ServiceOps',
+  ops: 'ServiceOps',
   future: 'Future Engine',
+  gez: 'gez.qdip.ai',
+  studio: 'Studio',
+  observatory: 'Observatory',
+  agro: 'AgroOps',
+  doctor: 'Model Doctor',
+  ro: 'Route Optimizer',
+  cats: 'Котячий Картель',
+  email: 'Пошта',
+  phone: 'Телефон',
 }
 const LANGUAGES: Record<string, string> = { uk: 'Українська', en: 'Англійська', pl: 'Польська' }
 
@@ -74,7 +97,7 @@ const named = (names: [string, string][], counts: Record<string, number>): Count
 export default async function PanelPage({
   searchParams,
 }: {
-  searchParams: Promise<{ days?: string | string[]; view?: string | string[] }>
+  searchParams: Promise<{ days?: string | string[]; site?: string | string[]; view?: string | string[] }>
 }) {
   const [requestHeaders, cookieStore, query] = await Promise.all([headers(), cookies(), searchParams])
   const session = cookieStore.get(QDIP_SESSION_COOKIE)?.value
@@ -95,30 +118,50 @@ export default async function PanelPage({
   }
 
   const days = PERIODS.find((period) => String(period) === query.days) ?? 30
-  const statistics = await siteStatistics(session, days)
+  const site = SITES.find((name) => name === query.site)
+  const title = site ? SITE_NAMES[site] : 'Усі сайти'
+  const statistics = await siteStatistics(session, days, site)
   if (!statistics)
     return (
       <PanelShell
         current="site"
-        title="gez.qdip.ai"
+        title={title}
         note="Статистика зараз недоступна. Це не означає, що відвідувань не було."
       />
     )
 
-  const { visits, pages, daily, countries, languages, reached, longest, scenarios, clicks } = statistics
+  const { visits, pages, finished, forms, sites, openedPages } = statistics
+  const { daily, countries, languages, reached, longest, scenarios, clicks } = statistics
+  const href = (to: { site?: Site; days?: number }) =>
+    `/panel?days=${to.days ?? days}${to.site ? `&site=${to.site}` : ''}`
   const peak = Math.max(1, ...daily.map(({ count }) => count))
   const clicked = (target: string) => clicks.find(({ key }) => key === target)?.count ?? 0
   return (
     <PanelShell
       current="site"
-      title="gez.qdip.ai"
-      note="Рахуються відвідування, а не люди. Країна визначена за часовим поясом."
+      title={title}
+      note={
+        'Рахуються відвідування, а не люди. Країна визначена за часовим поясом.' +
+        (!site || site === 'ops' ? ' На ops.qdip.ai рахуються лише ті, хто дозволив статистику.' : '')
+      }
     >
+      <nav aria-label="Сайт" className={styles.periods}>
+        {[undefined, ...SITES].map((name) => (
+          <Link
+            key={name ?? 'all'}
+            href={href({ site: name })}
+            prefetch={false}
+            aria-current={name === site ? 'page' : undefined}
+          >
+            {name ? SITE_NAMES[name].replace(/\.qdip\.ai$/, '') : 'Усі'}
+          </Link>
+        ))}
+      </nav>
       <nav aria-label="Період" className={styles.periods}>
         {PERIODS.map((period) => (
           <Link
             key={period}
-            href={`/panel?days=${period}`}
+            href={href({ site, days: period })}
             prefetch={false}
             aria-current={period === days ? 'page' : undefined}
           >
@@ -129,8 +172,8 @@ export default async function PanelPage({
       <div className={styles.tiles}>
         {[
           ['Відвідування', visits],
-          ['Дійшли до кінця', reached.about ?? 0],
-          ['Перейшли до форми', clicked('form')],
+          ['Дійшли до кінця', finished],
+          ['Відкрили форму', forms],
           ['Перейшли в LinkedIn', clicked('linkedin')],
         ].map(([label, value]) => (
           <section key={label}>
@@ -180,14 +223,36 @@ export default async function PanelPage({
         </details>
       </section>
       <div className={styles.grid}>
-        <section>
-          <h2>Докуди дійшли</h2>
-          <Bars rows={named(BLOCKS, reached)} of={pages} />
-        </section>
-        <section>
-          <h2>Де були найдовше</h2>
-          <Bars rows={named(BLOCKS, longest)} />
-        </section>
+        {site ? null : (
+          <section>
+            <h2>Відвідування за сайтами</h2>
+            <Bars rows={sites.map(({ key, count }) => ({ key: SITE_NAMES[key as Site], count }))} />
+          </section>
+        )}
+        {site === 'gez' ? (
+          <>
+            <section>
+              <h2>Докуди дійшли</h2>
+              <Bars rows={named(BLOCKS, reached)} of={pages} />
+            </section>
+            <section>
+              <h2>Де були найдовше</h2>
+              <Bars rows={named(BLOCKS, longest)} />
+            </section>
+            <section>
+              <h2>Які сценарії дивилися</h2>
+              <Bars rows={named(SCENARIOS, scenarios)} />
+            </section>
+          </>
+        ) : null}
+        {site && site !== 'gez' ? (
+          <section>
+            <h2>Які сторінки відкривали</h2>
+            <Bars
+              rows={openedPages.slice(0, 15).map(({ key, count }) => ({ key: PAGE_NAMES[key] ?? `/${key}`, count }))}
+            />
+          </section>
+        ) : null}
         <section>
           <h2>Країни</h2>
           <Bars rows={countries.map(({ key, count }) => ({ key: country(key), count }))} />
@@ -195,10 +260,6 @@ export default async function PanelPage({
         <section>
           <h2>Куди натискали</h2>
           <Bars rows={clicks.map(({ key, count }) => ({ key: TARGETS[key] ?? 'Інше', count }))} />
-        </section>
-        <section>
-          <h2>Які сценарії дивилися</h2>
-          <Bars rows={named(SCENARIOS, scenarios)} />
         </section>
         <section>
           <h2>Мова</h2>
