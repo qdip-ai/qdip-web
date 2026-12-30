@@ -139,46 +139,36 @@ function Journey({ steps }: { steps: { label: string; count: number }[] }) {
   )
 }
 
-/** A 24-hour dial: midnight on top, the longer the ray, the more visits. */
-function Clock({ hours }: { hours: number[] }) {
+/** One column per hour of the day. */
+function Hours({ hours }: { hours: number[] }) {
   const peak = Math.max(...hours)
   const busiest = hours.indexOf(peak)
-  const hour = (h: number) => `${String(h).padStart(2, '0')}:00`
+  const range = (h: number) => `${String(h).padStart(2, '0')}:00–${String((h + 1) % 24).padStart(2, '0')}:00`
+  if (!peak) return <p className={styles.empty}>Ще немає даних</p>
   return (
-    <div className={styles.clock}>
-      <svg viewBox="-120 -120 240 240" role="img" aria-label="Відвідування за годинами доби">
-        <defs>
-          <radialGradient id="dial" cx="0.35" cy="0.25" r="0.9">
-            <stop offset="0" className={styles.stopMiddle} />
-            <stop offset="1" className={styles.stopDeep} />
-          </radialGradient>
-        </defs>
-        <circle r={99} className={styles.face} />
-        <circle r={38} fill="url(#dial)" />
-        <path d="M-27,-19 A33,33 0 0 1 19,-27" className={styles.shine} />
-        {hours.map((count, h) => (
-          <g key={h} transform={`rotate(${h * 15 + 7.5})`}>
-            <title>{`${hour(h)}–${hour((h + 1) % 24)}: ${count} ${visitsWord(count)}`}</title>
-            <rect x={-12} y={-100} width={24} height={58} fill="transparent" />
-            <line y1={-46} y2={-50} className={styles.tick} />
-            {count ? (
-              <line y1={-46} y2={-50 - (count / peak) * 46} className={h === busiest ? styles.busiest : styles.ray} />
-            ) : null}
-          </g>
-        ))}
+    <>
+      <div className={styles.busiest}>
+        <b>{range(busiest)}</b>
+        <span>
+          найчастіше, {peak} {visitsWord(peak)}
+        </span>
+      </div>
+      <ul className={styles.hours}>
+        {hours.map((count, h) => {
+          const text = `${range(h)}: ${count} ${visitsWord(count)}`
+          return (
+            <li key={h} title={text} aria-label={text} data-busiest={h === busiest || undefined}>
+              {count ? <i style={{ height: `${(count / peak) * 100}%` }} /> : null}
+            </li>
+          )
+        })}
+      </ul>
+      <div className={styles.hourAxis} aria-hidden="true">
         {[0, 6, 12, 18].map((h) => (
-          <text key={h} x={Math.sin((h * Math.PI) / 12) * 109} y={-Math.cos((h * Math.PI) / 12) * 109}>
-            {h}
-          </text>
+          <span key={h}>{h}:00</span>
         ))}
-        <text className={styles.clockValue}>{peak ? hour(busiest) : '—'}</text>
-      </svg>
-      <p>
-        {peak
-          ? `Найчастіше заходять між ${hour(busiest)} і ${hour((busiest + 1) % 24)}: ${peak} ${visitsWord(peak)}.`
-          : 'Ще немає даних'}
-      </p>
-    </div>
+      </div>
+    </>
   )
 }
 
@@ -306,7 +296,7 @@ export function StatisticsView({
 
       <div className={styles.grid}>
         <Card title="Коли заходять" note="За варшавським часом">
-          <Clock hours={hours} />
+          <Hours hours={hours} />
         </Card>
         <Card title="Звідки">
           <Bars rows={countries.map(({ key, count }) => ({ key: country(key), count }))} />

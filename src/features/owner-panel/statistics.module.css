@@ -313,46 +313,52 @@
   line-height: 1.35;
 }
 
-.clock {
+.busiest {
   display: grid;
-  justify-items: center;
+  margin-top: 16px;
 }
-.clock svg {
-  width: min(100%, 300px);
-  height: auto;
-}
-.clock line {
-  stroke-linecap: round;
-  stroke-width: 7px;
-}
-.face {
-  fill: var(--qdip-background);
-  stroke: var(--qdip-surface-raised);
-  stroke-width: 2px;
-}
-.clock .tick {
-  stroke: var(--qdip-border);
-}
-.clock .ray {
-  stroke: var(--qdip-signal);
-}
-.clock .busiest {
-  filter: drop-shadow(0 0 5px var(--qdip-signal));
-  stroke: var(--qdip-text);
-}
-.clock text {
-  fill: var(--qdip-muted);
-  dominant-baseline: central;
-  font-size: 12px;
-  text-anchor: middle;
-}
-.clock .clockValue {
-  fill: var(--qdip-text);
-  font-size: 22px;
+.busiest b {
+  font-size: 34px;
   font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
 }
-.clock p {
-  text-align: center;
+.busiest span {
+  color: var(--qdip-muted);
+}
+.hours {
+  display: grid;
+  height: 168px;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 4px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.hours li {
+  display: flex;
+  align-items: flex-end;
+  border-radius: 999px;
+  background: var(--qdip-background);
+  box-shadow: var(--well);
+}
+.hours i {
+  width: 100%;
+  min-height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--qdip-button-hover), var(--qdip-brand) 60%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--qdip-text) 40%, transparent);
+}
+.hours [data-busiest] i {
+  background: var(--gloss);
+  box-shadow: var(--gloss-shadow);
+}
+.hourAxis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 8px;
+  color: var(--qdip-muted);
+  font-size: 13px;
 }
 
 .grid {
