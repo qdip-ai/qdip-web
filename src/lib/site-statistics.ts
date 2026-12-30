@@ -10,12 +10,20 @@ const DAY_ZONE = 'Europe/Warsaw'
 const TEST_ZONE = 'Antarctica-Troll'
 
 const lineSchema = z.object({ ts: z.number(), request: z.object({ uri: z.string().max(200) }) })
-const MARK = /^\/_s\/(en|uk|pl)\/([\w+-]{1,40})\/([a-z0-9-]{1,30})$/
+const MARK =
+  /^\/_s\/(?:(qdip|studio|observatory|future|ops|agro|ro|cats)\/)?(en|uk|pl)\/([\w+-]{1,40})\/([a-z0-9-]{1,30})$/
+
+export const SITES = ['gez', 'qdip', 'studio', 'observatory', 'future', 'ops', 'agro', 'ro', 'cats'] as const
+export type Site = (typeof SITES)[number]
 
 export type Count = { key: string; count: number }
 export type SiteStatistics = {
   visits: number
   pages: number
+  finished: number
+  forms: number
+  sites: Count[]
+  openedPages: Count[]
   daily: { day: string; count: number }[]
   languages: Count[]
   countries: Count[]
@@ -61,7 +69,8 @@ const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: DAY_ZONE, dateSty
 const sorted = (counts: Map<string, number>): Count[] =>
   [...counts].map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key))
 
-export function summarizeMarks(log: string, days: number, now: Date): SiteStatistics {
+/** Without a site, sums all of them. */
+export function summarizeMarks(log: string, days: number, now: Date, site?: Site): SiteStatistics {
   const today = new Date(`${dayFormat.format(now)}T12:00:00Z`).getTime()
   const daily = new Map(
     Array.from({ length: days }, (_, i) => [
@@ -72,6 +81,7 @@ export function summarizeMarks(log: string, days: number, now: Date): SiteStatis
   const languages = new Map<string, number>()
   const countries = new Map<string, number>()
   const events = new Map<string, number>()
+  const sites = new Map<string, number>(SITES.map((name) => [name, 0]))
   const add = (counts: Map<string, number>, key: string) => counts.set(key, (counts.get(key) ?? 0) + 1)
 
   for (const line of log.split('\n')) {
@@ -84,12 +94,14 @@ export function summarizeMarks(log: string, days: number, now: Date): SiteStatis
     }
     const parsed = lineSchema.safeParse(raw)
     const mark = parsed.success ? MARK.exec(parsed.data.request.uri) : null
-    if (!parsed.success || !mark || mark[2] === TEST_ZONE) continue
+    if (!parsed.success || !mark || mark[3] === TEST_ZONE) continue
     const time = parsed.data.ts * 1000
     if (!Number.isFinite(time) || Math.abs(time) > 8e15) continue
     const day = dayFormat.format(time)
     if (!daily.has(day)) continue
-    const [, language, zone, event] = mark
+    const [, source = 'gez', language, zone, event] = mark
+    if (event === 'visit') add(sites, source)
+    if (site && source !== site) continue
     add(events, event)
     if (event === 'visit') {
       add(daily, day)
@@ -109,6 +121,11 @@ export function summarizeMarks(log: string, days: number, now: Date): SiteStatis
   return {
     visits,
     pages: visits + (events.get('again') ?? 0),
+    finished: (events.get('see-about') ?? 0) + (events.get('end') ?? 0),
+    // gez has no form of its own: there it is the clicks that lead to the form.
+    forms: site === 'gez' ? (clicks.get('form') ?? 0) : (events.get('form') ?? 0),
+    sites: sorted(sites),
+    openedPages: sorted(group('page-')),
     daily: [...daily].map(([day, count]) => ({ day, count })),
     languages: sorted(languages),
     countries: sorted(countries),
@@ -124,6 +141,7 @@ export function summarizeMarks(log: string, days: number, now: Date): SiteStatis
 export async function siteStatistics(
   signedSession: string,
   days: number,
+  site?: Site,
   now = new Date()
 ): Promise<SiteStatistics | null> {
   try {
@@ -134,7 +152,7 @@ export async function siteStatistics(
       signal: AbortSignal.timeout(8000),
     })
     if (!response.ok || Number(response.headers.get('content-length')) > MAX_BYTES) return null
-    return summarizeMarks(await response.text(), days, now)
+    return summarizeMarks(await response.text(), days, now, site)
   } catch {
     return null
   }

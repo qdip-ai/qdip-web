@@ -27,6 +27,7 @@ describe('browser security policy', () => {
     const images = directive(policy, 'img-src')
 
     expect(connect).toContain('https://doctor.qdip.ai')
+    expect(connect).toContain('https://gez.qdip.ai')
     expect(connect).toContain('https://tile.openstreetmap.org')
     expect(connect.split(' ')).not.toContain('https:')
     expect(connect).not.toContain('*')

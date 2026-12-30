@@ -3,10 +3,11 @@ import Link from 'next/link'
 import { QdipLogo } from '@/components/marketing/qdip-logo'
 import burgundyStyles from '@/components/marketing/marketing-deep-burgundy.module.css'
 import { DesignSystemProvider } from '@/design-system'
+import { OwnDevice } from './own-device'
 import styles from './panel.module.css'
 
 const TABS = [
-  { view: 'site', href: '/panel', label: 'Сайт' },
+  { view: 'site', href: '/panel', label: 'Сайти' },
   { view: 'costs', href: '/panel?view=costs', label: 'Витрати' },
 ] as const
 
@@ -41,6 +42,7 @@ export function PanelShell({
           {note ? <p>{note}</p> : null}
         </header>
         {children}
+        <OwnDevice />
       </main>
     </DesignSystemProvider>
   )

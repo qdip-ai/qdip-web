@@ -45,6 +45,33 @@ describe('site statistics', () => {
     ])
   })
 
+  it('separates the sites and sums them without double counting forms', () => {
+    const log = [
+      line('/_s/uk/Europe-Warsaw/visit'),
+      line('/_s/uk/Europe-Warsaw/go-form-try'),
+      line('/_s/qdip/uk/Europe-Warsaw/visit'),
+      line('/_s/qdip/uk/Europe-Warsaw/page-decision'),
+      line('/_s/qdip/uk/Europe-Warsaw/form'),
+      line('/_s/ops/pl/Europe-Warsaw/visit'),
+      line('/_s/ops/pl/Europe-Warsaw/end'),
+      line('/_s/unknown/pl/Europe-Warsaw/visit'),
+    ].join('\n')
+    const all = summarizeMarks(log, 7, now)
+    expect(all).toMatchObject({ visits: 3, forms: 1, finished: 1 })
+    expect(all.sites.slice(0, 4)).toEqual([
+      { key: 'gez', count: 1 },
+      { key: 'ops', count: 1 },
+      { key: 'qdip', count: 1 },
+      { key: 'agro', count: 0 },
+    ])
+    expect(summarizeMarks(log, 7, now, 'qdip')).toMatchObject({
+      visits: 1,
+      forms: 1,
+      openedPages: [{ key: 'decision', count: 1 }],
+    })
+    expect(summarizeMarks(log, 7, now, 'gez')).toMatchObject({ visits: 1, forms: 1, finished: 0 })
+  })
+
   it('puts a visit after midnight in Warsaw on the new day and ignores older days', () => {
     const result = summarizeMarks(
       [
@@ -84,11 +111,11 @@ describe('site statistics', () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
     fetchMock.mockResolvedValueOnce(new Response('no', { status: 404 }))
-    expect(await siteStatistics('signed', 7, now)).toBeNull()
+    expect(await siteStatistics('signed', 7, undefined, now)).toBeNull()
     fetchMock.mockRejectedValueOnce(new Error('offline'))
-    expect(await siteStatistics('signed', 7, now)).toBeNull()
+    expect(await siteStatistics('signed', 7, undefined, now)).toBeNull()
     fetchMock.mockResolvedValueOnce(new Response(line('/_s/uk/Europe-Warsaw/visit')))
-    expect((await siteStatistics('signed', 7, now))?.visits).toBe(1)
+    expect((await siteStatistics('signed', 7, undefined, now))?.visits).toBe(1)
     expect(fetchMock.mock.lastCall?.[1].headers).toEqual({ Cookie: 'qdip_oidc_session=signed' })
   })
 })

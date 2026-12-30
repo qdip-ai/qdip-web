@@ -19,7 +19,7 @@ export function buildContentSecurityPolicy(isDevelopment: boolean, allowMetaPixe
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://tile.openstreetmap.org" + (allowMetaPixel ? ' https://www.facebook.com' : ''),
     "font-src 'self' data:",
-    "connect-src 'self' https://doctor.qdip.ai https://tile.openstreetmap.org" +
+    "connect-src 'self' https://doctor.qdip.ai https://gez.qdip.ai https://tile.openstreetmap.org" +
       (isDevelopment ? ' ws: wss:' : '') +
       (allowMetaPixel ? ' https://connect.facebook.net https://www.facebook.com' : ''),
     "worker-src 'self' blob:",
