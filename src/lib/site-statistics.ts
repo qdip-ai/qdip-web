@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { z } from 'zod'
+import { QDIP_SESSION_COOKIE } from '@/lib/qdip-oidc'
 
 const MARKS_URL = 'https://gez.qdip.ai/_marks'
 const MAX_BYTES = 50 * 1024 * 1024
@@ -118,13 +119,16 @@ export function summarizeMarks(log: string, days: number, now: Date): SiteStatis
   }
 }
 
-/** Returns null when the marks cannot be read: the panel then says so instead of showing zeros. */
-export async function siteStatistics(days: number, now = new Date()): Promise<SiteStatistics | null> {
-  const token = process.env.GEZ_STATS_TOKEN?.trim()
-  if (!token) return null
+/** Reads with the owner's own sign-in, which gez checks through /api/owner-access.
+ *  Returns null when the marks cannot be read: the panel then says so instead of showing zeros. */
+export async function siteStatistics(
+  signedSession: string,
+  days: number,
+  now = new Date()
+): Promise<SiteStatistics | null> {
   try {
     const response = await fetch(MARKS_URL, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Cookie: `${QDIP_SESSION_COOKIE}=${signedSession}` },
       cache: 'no-store',
       redirect: 'error',
       signal: AbortSignal.timeout(8000),

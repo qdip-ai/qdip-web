@@ -9,7 +9,6 @@ const line = (uri: string, at = '2026-12-30T10:00:00Z') =>
   JSON.stringify({ ts: new Date(at).getTime() / 1000, request: { uri } })
 
 afterEach(() => {
-  vi.unstubAllEnvs()
   vi.unstubAllGlobals()
 })
 
@@ -84,16 +83,12 @@ describe('site statistics', () => {
   it('reports missing data instead of zeros', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
-    expect(await siteStatistics(7, now)).toBeNull()
-    expect(fetchMock).not.toHaveBeenCalled()
-
-    vi.stubEnv('GEZ_STATS_TOKEN', 'test-token')
     fetchMock.mockResolvedValueOnce(new Response('no', { status: 404 }))
-    expect(await siteStatistics(7, now)).toBeNull()
+    expect(await siteStatistics('signed', 7, now)).toBeNull()
     fetchMock.mockRejectedValueOnce(new Error('offline'))
-    expect(await siteStatistics(7, now)).toBeNull()
+    expect(await siteStatistics('signed', 7, now)).toBeNull()
     fetchMock.mockResolvedValueOnce(new Response(line('/_s/uk/Europe-Warsaw/visit')))
-    expect((await siteStatistics(7, now))?.visits).toBe(1)
-    expect(fetchMock.mock.lastCall?.[1].headers).toEqual({ Authorization: 'Bearer test-token' })
+    expect((await siteStatistics('signed', 7, now))?.visits).toBe(1)
+    expect(fetchMock.mock.lastCall?.[1].headers).toEqual({ Cookie: 'qdip_oidc_session=signed' })
   })
 })

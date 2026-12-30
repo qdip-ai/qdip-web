@@ -71,12 +71,13 @@ const named = (names: [string, string][], counts: Record<string, number>): Count
 
 export default async function PanelPage({ searchParams }: { searchParams: Promise<{ days?: string | string[] }> }) {
   const [requestHeaders, cookieStore, query] = await Promise.all([headers(), cookies(), searchParams])
-  const access = ownerAccess(requestHeaders.get('host'), cookieStore.get(QDIP_SESSION_COOKIE)?.value)
+  const session = cookieStore.get(QDIP_SESSION_COOKIE)?.value
+  const access = ownerAccess(requestHeaders.get('host'), session)
   if (access === 'signin') redirect(loginUrl(PLATFORM_ORIGINS.site + '/panel'))
-  if (access !== 'allowed') notFound()
+  if (access !== 'allowed' || !session) notFound()
 
   const days = PERIODS.find((period) => String(period) === query.days) ?? 30
-  const statistics = await siteStatistics(days)
+  const statistics = await siteStatistics(session, days)
   if (!statistics)
     return (
       <PanelShell
