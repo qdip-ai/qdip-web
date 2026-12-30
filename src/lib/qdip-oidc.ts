@@ -5,7 +5,7 @@ import type { JsonWebKey as NodeJsonWebKey } from 'node:crypto'
 import type { NextRequest, NextResponse } from 'next/server'
 import { PLATFORM_ORIGINS } from '@/routing-config'
 
-type Role = 'studio' | 'observatory_admin'
+type Role = 'studio' | 'observatory_admin' | 'qdip_pixel'
 type Session = {
   sub: string
   issuer: string
@@ -74,8 +74,8 @@ function roleConfig(): QdipRoleConfig | null {
 function validRoles(value: unknown): value is Role[] {
   return (
     Array.isArray(value) &&
-    value.length <= 2 &&
-    value.every((role) => role === 'studio' || role === 'observatory_admin') &&
+    value.length <= 3 &&
+    value.every((role) => role === 'studio' || role === 'observatory_admin' || role === 'qdip_pixel') &&
     new Set(value).size === value.length
   )
 }
@@ -116,6 +116,10 @@ export function canAdministerObservatory(session: Session) {
   return validRoles(session.roles) && session.roles.includes('observatory_admin')
 }
 
+export function canAccessAccounting(session: Session) {
+  return validRoles(session.roles) && session.roles.includes('qdip_pixel')
+}
+
 export function isAllowedSession(session: Session) {
   return validRoles(session.roles)
 }
@@ -141,6 +145,7 @@ function rolesFromClaims(claims: Record<string, unknown>): Role[] {
   const roles: Role[] = []
   if (assignedToOrganization(config.studioKey)) roles.push('studio')
   if (assignedToOrganization(config.adminKey)) roles.push('observatory_admin')
+  if (assignedToOrganization('qdip_pixel')) roles.push('qdip_pixel')
   return roles
 }
 

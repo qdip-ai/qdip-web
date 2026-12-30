@@ -50,6 +50,13 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: '/accounting',
+        headers: [
+          { key: 'Cache-Control', value: 'private, no-store, max-age=0, must-revalidate' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+        ],
+      },
+      {
         // API routes may return their own more restrictive CSP (OIDC error HTML).
         source: '/((?!api/).*)',
         missing: hasHost(QDIP_META_PIXEL_HOST_PATTERN),
