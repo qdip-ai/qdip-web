@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { z } from 'zod'
-import { getQdipSession } from '@/lib/qdip-oidc'
+import { canAccessAccounting, getQdipSession } from '@/lib/qdip-oidc'
 import { isSurfaceHost } from '@/routing-config'
 
 const text = z.string().trim().min(1).max(500)
@@ -39,9 +39,7 @@ export function accountingForRequest(host: string | null, signedSession: string 
 
   const session = getQdipSession(signedSession)
   if (!session) return { status: 'signin' }
-  // An exact, explicitly authorized immutable subject, from the issuer-bound signed session.
-  const owner = process.env.QDIP_ACCOUNTING_OWNER_SUB?.trim()
-  if (!owner || session.sub !== owner) return { status: 'denied' }
+  if (!canAccessAccounting(session)) return { status: 'denied' }
 
   const raw = process.env.QDIP_ACCOUNTING_LEDGER
   if (!raw || raw.length > 500_000) return { status: 'unavailable' }

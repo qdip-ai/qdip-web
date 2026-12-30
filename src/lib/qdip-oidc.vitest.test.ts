@@ -9,6 +9,7 @@ import {
   discoverOidc,
   canAccessStudio,
   canAdministerObservatory,
+  canAccessAccounting,
   isAllowedSession,
   oidcConfigured,
   onSiteOrigin,
@@ -175,6 +176,30 @@ describe('QDIP Zitadel OIDC PKCE', () => {
     expect(isAllowedSession(otherProject)).toBe(true)
 
     await expect(verifyIdToken(token({ [roleClaim]: ['studio'] }), flow, config)).rejects.toThrow()
+  })
+
+  it('grants accounting only for the exact project- and organization-bound qdip_pixel role', async () => {
+    const owner = await verifyIdToken(
+      token({ [roleClaim]: { qdip_pixel: { [organizationId]: 'qdip.example.test' } } }),
+      flow,
+      config
+    )
+    expect(owner.roles).toEqual(['qdip_pixel'])
+    expect(canAccessAccounting(owner)).toBe(true)
+    expect(canAdministerObservatory(owner)).toBe(false)
+
+    const negativeClaims = [
+      { [roleClaim]: { observatory_admin: { [organizationId]: 'qdip.example.test' } } },
+      { [roleClaim]: { qdip_pixel: { '123': 'foreign.example.test' } } },
+      {
+        [roleClaim]: undefined,
+        'urn:zitadel:iam:org:project:123:roles': { qdip_pixel: { [organizationId]: 'qdip.example.test' } },
+      },
+      { [roleClaim]: undefined, roles: ['qdip_pixel'] },
+    ]
+    for (const claims of negativeClaims) {
+      expect(canAccessAccounting(await verifyIdToken(token(claims), flow, config))).toBe(false)
+    }
   })
 
   it('constructs an exact callback and S256 PKCE authorization request', async () => {

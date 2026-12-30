@@ -29,42 +29,40 @@ beforeEach(() => {
   vi.stubEnv('QDIP_AUTH_COOKIE_SECRET', 'test-cookie-signing-secret-longer-than-32-characters')
   vi.stubEnv('ZITADEL_QDIP_PROJECT_ID', '123456789')
   vi.stubEnv('ZITADEL_QDIP_ORGANIZATION_ID', '987654321')
-  vi.stubEnv('QDIP_ACCOUNTING_OWNER_SUB', 'owner')
   vi.stubEnv('QDIP_ACCOUNTING_LEDGER', JSON.stringify(ledger))
 })
 
 afterEach(() => vi.unstubAllEnvs())
 
-function signedSession(sub = 'owner', expiry = Math.floor(Date.now() / 1000) + 600) {
+function signedSession(hasPixelRole = true, expiry = Math.floor(Date.now() / 1000) + 600) {
   const request = new NextRequest('https://qdip.ai/accounting')
   const response = new NextResponse()
   attachSession(response, request, {
-    sub,
+    sub: hasPixelRole ? 'owner' : 'another-admin',
     issuer: 'https://identity.example.test',
     clientId: 'test-client',
     projectId: '123456789',
     organizationId: '987654321',
     expiresAt: expiry,
-    roles: ['observatory_admin'],
+    roles: hasPixelRole ? ['qdip_pixel'] : ['observatory_admin'],
   })
   return response.cookies.get(QDIP_SESSION_COOKIE)?.value
 }
 
 describe('private accounting boundary', () => {
-  it('returns data only to the explicitly configured authenticated owner on the site', () => {
+  it('returns data only to the authenticated user with the exact qdip_pixel role on the site', () => {
     expect(accountingForRequest('qdip.ai', signedSession())).toEqual({ status: 'ready', ledger })
     expect(accountingForRequest('qdip.ai', undefined)).toEqual({ status: 'signin' })
-    expect(accountingForRequest('qdip.ai', signedSession('another-admin'))).toEqual({ status: 'denied' })
+    expect(accountingForRequest('qdip.ai', signedSession(false))).toEqual({ status: 'denied' })
     expect(accountingForRequest('studio.qdip.ai', signedSession())).toEqual({ status: 'denied' })
     expect(accountingForRequest('qdip.ai, studio.qdip.ai', signedSession())).toEqual({ status: 'denied' })
   })
 
-  it('fails closed for missing owner configuration, tampering and expired sessions', () => {
+  it('fails closed for tampering, expired sessions and missing role', () => {
     const signed = signedSession()
     expect(accountingForRequest('qdip.ai', signed + 'tampered')).toEqual({ status: 'signin' })
-    expect(accountingForRequest('qdip.ai', signedSession('owner', 1))).toEqual({ status: 'signin' })
-    vi.stubEnv('QDIP_ACCOUNTING_OWNER_SUB', '')
-    expect(accountingForRequest('qdip.ai', signed)).toEqual({ status: 'denied' })
+    expect(accountingForRequest('qdip.ai', signedSession(true, 1))).toEqual({ status: 'signin' })
+    expect(accountingForRequest('qdip.ai', signedSession(false))).toEqual({ status: 'denied' })
   })
 
   it('rejects duplicate records, invalid amounts and missing ledger without disclosing raw configuration', () => {
@@ -77,7 +75,7 @@ describe('private accounting boundary', () => {
     ]) {
       vi.stubEnv('QDIP_ACCOUNTING_LEDGER', raw)
       expect(accountingForRequest('qdip.ai', signedSession())).toEqual({ status: 'unavailable' })
-      expect(accountingForRequest('qdip.ai', signedSession('another-admin'))).toEqual({ status: 'denied' })
+      expect(accountingForRequest('qdip.ai', signedSession(false))).toEqual({ status: 'denied' })
     }
   })
 
