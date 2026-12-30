@@ -416,11 +416,21 @@
 .table summary::-webkit-details-marker {
   display: none;
 }
-.table .chevron {
+/* Only the arrow turns: the button and the light on it stay in place. */
+.table .chevron svg {
   transition: rotate 160ms;
 }
-.table[open] .chevron {
+.table[open] .chevron svg {
   rotate: 180deg;
+}
+.siteSelect:active .chevron,
+.table summary:active .chevron {
+  background: var(--qdip-brand);
+  box-shadow: var(--well);
+}
+.siteSelect:active .chevron svg,
+.table summary:active .chevron svg {
+  translate: 0 1px;
 }
 .table table {
   width: calc(100% - 18px);
