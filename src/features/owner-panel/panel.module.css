@@ -15,6 +15,13 @@
   --gloss-shadow:
     inset 0 1px 0 color-mix(in srgb, var(--qdip-text) 40%, transparent),
     0 6px 14px -4px color-mix(in srgb, var(--qdip-brand) 80%, transparent);
+  /* The same button level with the surface: no light on the edge, no glow, a faint shade above. */
+  --pressed: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--qdip-brand) 90%, var(--qdip-footer)),
+    color-mix(in srgb, var(--qdip-brand) 80%, var(--qdip-button-hover))
+  );
+  --pressed-shadow: inset 0 1px 4px color-mix(in srgb, var(--qdip-footer) 45%, transparent);
   --well: inset 0 2px 6px var(--shade);
 }
 .shell > * {
