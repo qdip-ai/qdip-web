@@ -76,7 +76,8 @@
   background: var(--qdip-footer);
   box-shadow: var(--well);
 }
-.periods a {
+.periods a,
+.periods label {
   display: grid;
   min-height: 40px;
   place-items: center;
@@ -85,10 +86,23 @@
   color: var(--qdip-muted);
   text-decoration: none;
 }
-.periods a[aria-current] {
+.periods a[aria-current],
+.periods label:has(:checked) {
   color: var(--qdip-button-text);
   background: var(--gloss);
   box-shadow: var(--gloss-shadow);
+}
+.periods label {
+  position: relative;
+  flex: 1;
+  cursor: pointer;
+}
+.periods label:has(:focus-visible) {
+  outline: 2px solid var(--qdip-focus);
+}
+.periods input {
+  position: absolute;
+  opacity: 0;
 }
 .shell h1 {
   margin: 0;

@@ -5,6 +5,7 @@ import { readablePeriod } from '@/features/owner-panel/cost-period'
 import { Costs } from '@/features/owner-panel/costs'
 import { PanelShell } from '@/features/owner-panel/panel-shell'
 import { PERIODS, SITE_NAMES, StatisticsView } from '@/features/owner-panel/statistics-view'
+import { readCostRecords, todayInWarsaw } from '@/lib/cost-records'
 import { accountingForRequest } from '@/lib/qdip-accounting'
 import { ownerAccess } from '@/lib/owner-access'
 import { loginUrl, QDIP_SESSION_COOKIE } from '@/lib/qdip-oidc'
@@ -32,8 +33,8 @@ export default async function PanelPage({
   if (query.view === 'costs') {
     const result = accountingForRequest(requestHeaders.get('host'), session)
     return result.status === 'ready' ? (
-      <PanelShell current="costs" title="Витрати QDIP" note={`Дані станом на ${readablePeriod(result.ledger.asOf)}`}>
-        <Costs ledger={result.ledger} />
+      <PanelShell current="costs" title="Витрати QDIP" note={`Рахунки станом на ${readablePeriod(result.ledger.asOf)}`}>
+        <Costs ledger={result.ledger} stored={await readCostRecords()} today={todayInWarsaw()} />
       </PanelShell>
     ) : (
       <PanelShell current="costs" title="Витрати QDIP" note="Дані витрат недоступні" />

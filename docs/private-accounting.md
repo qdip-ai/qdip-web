@@ -6,7 +6,11 @@ Configure the non-public runtime variable on the existing qdip-web service:
 
 - `QDIP_ACCOUNTING_LEDGER`: JSON containing `asOf` (ISO date), `products` (unique names), and `entries` (unique record IDs). Each entry has `id`, `provider`, `label`, `period`, `currency` (USD, PLN or EUR), integer `amountMinor` (cents/grosz), `kind` (paid, accrued, projected or tariff), `product` (one exact product name or null for shared/unallocated cost), and optional `note`.
 
-Update the runtime JSON when new authoritative records are received; preserve historical paid invoices, replace snapshots for the same current period, and never book a tariff or forecast as a payment. Do not copy invoice URLs, financial data, or actual variable values into GitHub or client-side variables. The page shows the snapshot date, and sums each currency and record kind separately. Existing sessions issued before the role was supported must be renewed by signing in again. The repository does not run a billing sync or provision new services.
+Update the runtime JSON when new authoritative records are received; preserve historical paid invoices, replace snapshots for the same current period, and never book a tariff or forecast as a payment. Do not copy invoice URLs, financial data, or actual variable values into GitHub or client-side variables. The page shows the snapshot date of the invoices, and sums each currency and record kind separately. Existing sessions issued before the role was supported must be renewed by signing in again. The repository does not run a billing sync or provision new services.
+
+## Costs added in the panel
+
+The owner adds costs on the costs tab: once, or every month from a first payment date. They are kept in `costs.json` on the volume attached to the qdip-web service (`RAILWAY_VOLUME_MOUNT_PATH`, set by Railway); without a volume the form is not shown. The variable above stays the read-only source of invoices. A monthly cost is stored as a rule and its payments are worked out when the page is read, so there is no scheduled job. Each change is written to a new file that replaces the old one; a file that cannot be read is reported and never overwritten. The service must stay at one replica.
 
 Illustrative schema only (no real data):
 
