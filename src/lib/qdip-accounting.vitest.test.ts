@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server'
 vi.mock('server-only', () => ({}))
 
 import { attachSession, QDIP_SESSION_COOKIE } from '@/lib/qdip-oidc'
+import { GET as ownerCheck } from '@/app/api/owner-access/route'
 import { accountingForRequest, totalsByCurrency } from './qdip-accounting'
 
 const date = '2026-01-01'
@@ -56,6 +57,20 @@ describe('private accounting boundary', () => {
     expect(accountingForRequest('qdip.ai', signedSession(false))).toEqual({ status: 'denied' })
     expect(accountingForRequest('studio.qdip.ai', signedSession())).toEqual({ status: 'denied' })
     expect(accountingForRequest('qdip.ai, studio.qdip.ai', signedSession())).toEqual({ status: 'denied' })
+  })
+
+  it('tells gez.qdip.ai the same answer', () => {
+    const ask = (host: string, cookie?: string) =>
+      ownerCheck(
+        new NextRequest('https://qdip.ai/api/owner-access', {
+          headers: { host, ...(cookie ? { cookie: `${QDIP_SESSION_COOKIE}=${cookie}` } : {}) },
+        })
+      ).status
+    expect(ask('qdip.ai', signedSession())).toBe(204)
+    expect(ask('qdip.ai')).toBe(401)
+    expect(ask('qdip.ai', signedSession(true, 1))).toBe(401)
+    expect(ask('qdip.ai', signedSession(false))).toBe(403)
+    expect(ask('studio.qdip.ai', signedSession())).toBe(403)
   })
 
   it('fails closed for tampering, expired sessions and missing role', () => {
