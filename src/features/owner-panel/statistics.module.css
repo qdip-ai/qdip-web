@@ -531,3 +531,139 @@
   margin: 2px 0 0;
   color: var(--qdip-muted);
 }
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.costForm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 12px;
+  padding: 16px 18px 16px 0;
+}
+.costForm fieldset,
+.costForm .wide {
+  grid-column: 1 / -1;
+}
+.costForm fieldset {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+}
+.costForm > label {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 6px;
+  color: var(--qdip-muted);
+  font-size: 14px;
+}
+/* 16px keeps Safari on a phone from zooming into the field. */
+.costForm > label > input,
+.costForm > label > select {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  appearance: none;
+  color: var(--qdip-text);
+  background: var(--qdip-background);
+  box-shadow: var(--well);
+  font: inherit;
+  font-size: 16px;
+}
+.costForm > label > input:focus-visible,
+.costForm > label > select:focus-visible,
+.costForm button:focus-visible {
+  outline: 2px solid var(--qdip-focus);
+  outline-offset: 2px;
+}
+.costForm ::placeholder {
+  color: var(--qdip-muted);
+  opacity: 0.6;
+}
+.costForm button {
+  height: 48px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--qdip-button-text);
+  background: var(--gloss);
+  box-shadow: var(--gloss-shadow);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+.costForm button:active,
+.costForm button:disabled {
+  background: var(--pressed);
+  box-shadow: var(--pressed-shadow);
+}
+.costForm [role='status']:empty {
+  display: none;
+}
+.costForm [data-error] {
+  color: var(--qdip-focus);
+}
+.remove,
+.stop {
+  position: relative;
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  color: var(--qdip-text);
+  background: color-mix(in srgb, var(--qdip-footer) 55%, transparent);
+  cursor: pointer;
+  font: inherit;
+}
+.remove {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  margin-right: -10px;
+  place-items: center;
+}
+/* A finger needs more room than the icon takes. */
+.remove::after {
+  position: absolute;
+  inset: -6px;
+  content: '';
+}
+.stop {
+  height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+.provider li > span {
+  margin-right: auto;
+}
+.monthly {
+  display: grid;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.monthly li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--qdip-border);
+}
+.monthly li > span {
+  min-width: 0;
+  flex: 1 1 150px;
+  overflow-wrap: anywhere;
+}
+.monthly small {
+  display: block;
+}
+.monthly li > b {
+  white-space: nowrap;
+}

@@ -1,4 +1,6 @@
+import { entriesFrom, nextPayment, type RecordsResult } from '@/lib/cost-records'
 import { totalsByCurrency, type AccountingEntry, type AccountingLedger } from '@/lib/qdip-accounting'
+import { CostForm, RemoveCost } from './cost-form'
 import { readablePeriod } from './cost-period'
 import styles from './statistics.module.css'
 
@@ -48,6 +50,9 @@ function Provider({ name, entries, kind }: { name: string; entries: AccountingEn
               {pick(entry, false) ? <small>{pick(entry, false)}</small> : null}
             </span>
             <b>{money(entry.amountMinor, entry.currency)}</b>
+            {/^(own|auto):/.test(entry.id) ? (
+              <RemoveCost id={entry.id} name={`${name}, ${readablePeriod(entry.period)}`} />
+            ) : null}
           </li>
         ))}
       </ul>
@@ -55,7 +60,17 @@ function Provider({ name, entries, kind }: { name: string; entries: AccountingEn
   )
 }
 
-export function Costs({ ledger: { products, entries } }: { ledger: AccountingLedger }) {
+export function Costs({
+  ledger: { products, entries: invoices },
+  stored,
+  today,
+}: {
+  ledger: AccountingLedger
+  stored: RecordsResult
+  today: string
+}) {
+  const entries = stored.status === 'ready' ? [...invoices, ...entriesFrom(stored.records, today)] : invoices
+  const monthly = stored.status === 'ready' ? stored.records.monthly.filter(({ until }) => !until) : []
   const paid = totalsByCurrency(entries, 'paid')
   const filled = SECTIONS.filter(({ kind }) => entries.some((entry) => entry.kind === kind))
   const missing = SECTIONS.filter((section) => !filled.includes(section)).map((section) => section.missing)
@@ -79,6 +94,39 @@ export function Costs({ ledger: { products, entries } }: { ledger: AccountingLed
           ))}
         </div>
       </section>
+
+      {stored.status === 'ready' ? (
+        <CostForm
+          key={today}
+          today={today}
+          products={products}
+          providers={[...new Set(entries.map(({ provider }) => provider))]}
+        />
+      ) : (
+        <p role="alert">
+          Додані вами витрати зараз недоступні, тому їх тут немає. Нижче лише рахунки. Це не означає, що записи зникли.
+        </p>
+      )}
+
+      {monthly.length ? (
+        <section>
+          <h2>Щомісяця, автоматично</h2>
+          <ul className={styles.monthly}>
+            {monthly.map((cost) => (
+              <li key={cost.id}>
+                <span>
+                  <b>{cost.provider}</b>
+                  <small>
+                    {Number(cost.from.slice(8))} числа, наступне {readablePeriod(nextPayment(cost, today))}
+                  </small>
+                </span>
+                <b>{money(cost.amountMinor, cost.currency)}</b>
+                <RemoveCost id={cost.id} name={cost.provider} monthly />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {filled.map(({ kind, title, note }) => {
         const rows = entries.filter((entry) => entry.kind === kind)
