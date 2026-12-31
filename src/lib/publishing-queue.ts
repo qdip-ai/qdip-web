@@ -23,6 +23,8 @@ export type Post = {
   by: string
   /** Approved before, but the text or the files are different now. */
   changed: boolean
+  /** READY in the sheet, so the publisher may take it, whatever the state above says. */
+  approved: boolean
   /** Why the publisher could not publish this post even if it were approved. */
   blocked: string
 }
@@ -232,6 +234,7 @@ function toPost({ number, cells }: Row): Post {
     note: revise ? note : '',
     by: revise ? by : '',
     changed: changed && !busy,
+    approved: cells.status === 'READY' && !busy,
     blocked,
   }
 }

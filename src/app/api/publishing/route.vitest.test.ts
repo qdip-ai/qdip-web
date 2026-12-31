@@ -246,6 +246,17 @@ describe('publishing queue', () => {
     expect((await send({ id: 'P-2', revision, action: 'approve' })).status).toBe(409)
   })
 
+  it('says that the publisher may still take a post that is not ready any more, and lets the owner stop it', async () => {
+    const before = await posts()
+    expect(['P-1', 'P-2', 'P-3'].map((id) => before[id].approved)).toEqual([false, false, true])
+    table[3][2] = 'https://example.test/file.jpg'
+    const { state, approved, changed, blocked, revision } = (await posts())['P-3']
+    expect([state, approved, changed]).toEqual(['wait', true, false])
+    expect(blocked).not.toBe('')
+    expect(await send({ id: 'P-3', revision, action: 'reset' })).toMatchObject({ status: 200, post: { approved: false } })
+    expect(table[3][0]).toBe('DRAFT')
+  })
+
   it('returns a post for changes and shows the note until the post is different', async () => {
     const { revision } = (await posts())['P-3']
     await send({ id: 'P-3', revision, action: 'revise', note: '=Збільшити\n напис' })
