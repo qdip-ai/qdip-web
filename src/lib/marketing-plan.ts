@@ -13,7 +13,7 @@ const HEADER = [
   ...['ID', 'Тип', 'Назва', 'Етап', 'Напрям', 'Хто', 'Початок', 'Кінець', 'Стан', 'Нотатка', 'Зараз', 'Ціль'],
   ...['X', 'Y'],
 ]
-const DIRECTIONS = { so: 'ServiceOps', qd: 'QDIP', di: 'Особисте' } as const
+export const DIRECTIONS = { so: 'ServiceOps', qd: 'QDIP', di: 'Особисте' } as const
 const STATES = { plan: 'У плані', work: 'У роботі', done: 'Готово', stop: 'Стоїть' } as const
 
 const id = z.string().regex(/^[\w-]{1,40}$/)
@@ -58,6 +58,7 @@ const planSchema = z
     return new Set(ids).size === ids.length && tasks.every((task) => stages.some((stage) => stage.id === task.s))
   })
 export type Plan = z.infer<typeof planSchema>
+export type Direction = keyof typeof DIRECTIONS
 
 /** `revision` is null only when the tab does not exist yet. */
 export const saveSchema = z
@@ -70,7 +71,7 @@ export const saveSchema = z
   })
   .strict()
 
-type Failure = { status: 409 | 422 | 502 | 503; reason: string }
+type Failure = { status: 403 | 409 | 422 | 502 | 503; reason: string }
 export type PlanResult = { status: 200; plan: Plan | null; revision: string | null } | Failure
 
 class Unclear extends Error {}
@@ -149,19 +150,26 @@ function toPlan(rows: string[][]): Plan {
   return parsed.data
 }
 
-const revisionOf = (rows: string[][]) => digest(rows, 16)
+/** What is hidden is part of the revision: a plan opened under other rights cannot be saved, so it cannot drop blocks. */
+const revisionOf = (rows: string[][], hidden: Direction[]) =>
+  hidden.length ? digest([rows, [...hidden].sort()], 16) : digest(rows, 16)
 
-async function readTab() {
+const without = (plan: Plan, hidden: Direction[]): Plan => ({
+  ...plan,
+  tasks: plan.tasks.filter((task) => !hidden.includes(task.dir)),
+})
+
+export async function readTab(title: string, width: number) {
   const book = z
     .object({ sheets: z.array(z.object({ properties: z.object({ sheetId: z.number(), title: z.string() }) })) })
     .parse(await sheets('?fields=sheets.properties(sheetId,title)'))
-  const tab = book.sheets.find(({ properties }) => properties.title === TAB)
+  const tab = book.sheets.find(({ properties }) => properties.title === title)
   if (!tab) return null
   const { values } = z
     .object({ values: z.array(z.array(z.coerce.string())).default([]) })
-    .parse(await sheets(`/values/${encodeURIComponent(TAB)}?valueRenderOption=FORMATTED_VALUE`))
+    .parse(await sheets(`/values/${encodeURIComponent(title)}?valueRenderOption=FORMATTED_VALUE`))
   // Google leaves out empty cells at the end of a row.
-  const rows = values.map((row) => [...row, ...Array(Math.max(0, HEADER.length - row.length)).fill('')] as string[])
+  const rows = values.map((row) => [...row, ...Array(Math.max(0, width - row.length)).fill('')] as string[])
   return { sheetId: tab.properties.sheetId, rows }
 }
 
@@ -173,11 +181,12 @@ function failure(error: unknown, action: string): Failure {
   return { status: 502, reason: 'Google Таблиця не відповідає.' }
 }
 
-export async function readPlan(): Promise<PlanResult> {
+/** `hidden` directions are left out before the plan leaves the server. */
+export async function readPlan(hidden: Direction[] = []): Promise<PlanResult> {
   try {
-    const tab = await readTab()
+    const tab = await readTab(TAB, HEADER.length)
     return tab
-      ? { status: 200, plan: toPlan(tab.rows), revision: revisionOf(tab.rows) }
+      ? { status: 200, plan: without(toPlan(tab.rows), hidden), revision: revisionOf(tab.rows, hidden) }
       : { status: 200, plan: null, revision: null }
   } catch (error) {
     return failure(error, 'read')
@@ -187,53 +196,68 @@ export async function readPlan(): Promise<PlanResult> {
 let queue: Promise<unknown> = Promise.resolve()
 
 /** Changes are saved one after another, each only over the plan the owner saw. */
-export function savePlan(change: z.infer<typeof saveSchema>): Promise<PlanResult> {
-  const result = queue.then(() => write(change))
+export function savePlan(change: z.infer<typeof saveSchema>, hidden: Direction[] = []): Promise<PlanResult> {
+  const result = queue.then(() => write(change, hidden))
   queue = result.catch(() => undefined)
   return result
 }
 
-async function write({ plan, revision }: z.infer<typeof saveSchema>): Promise<PlanResult> {
+async function write({ plan, revision }: z.infer<typeof saveSchema>, hidden: Direction[]): Promise<PlanResult> {
   try {
-    const tab = await readTab()
-    if (tab) toPlan(tab.rows)
-    if ((tab ? revisionOf(tab.rows) : null) !== revision)
+    const tab = await readTab(TAB, HEADER.length)
+    const kept = tab ? toPlan(tab.rows).tasks.filter((task) => hidden.includes(task.dir)) : []
+    if ((tab ? revisionOf(tab.rows, hidden) : null) !== revision)
       return { status: 409, reason: 'План у таблиці змінився. Показую новий, повторіть останню зміну.' }
-    const rows = toRows(plan)
-    const sheetId = tab?.sheetId ?? randomInt(1, 2 ** 31 - 1)
-    // Rows that are no longer needed are emptied by the same request.
-    const empty = Array.from({ length: Math.max(0, (tab?.rows.length ?? 0) - rows.length) }, () => line({}))
-    // One request, so Google applies all of it or nothing. Texts are stored as texts and never run as formulas.
-    await sheets(':batchUpdate', {
-      method: 'POST',
-      body: JSON.stringify({
-        requests: [
-          ...(tab ? [] : newTab(sheetId)),
-          {
-            updateCells: {
-              start: { sheetId, rowIndex: 0, columnIndex: 0 },
-              rows: [...rows, ...empty].map((row) => ({
-                values: row.map((text) => (text ? { userEnteredValue: { stringValue: text } } : {})),
-              })),
-              fields: 'userEnteredValue',
-            },
-          },
-        ],
-      }),
-    })
-    const saved = toPlan(rows)
-    return { status: 200, plan: saved, revision: revisionOf(rows) }
+    if (plan.tasks.some((task) => hidden.includes(task.dir)))
+      return { status: 403, reason: 'Цей напрям вам недоступний.' }
+    // Blocks that this person does not see stay as they are.
+    const whole = planSchema.safeParse({ ...plan, tasks: [...plan.tasks, ...kept] })
+    if (!whole.success)
+      return { status: 422, reason: 'В етапі є блоки власника, тому видалити його не можна. Натисніть «Скасувати».' }
+    const rows = toRows(whole.data)
+    await writeTab(TAB, tab, rows, 1000)
+    return { status: 200, plan: without(toPlan(rows), hidden), revision: revisionOf(rows, hidden) }
   } catch (error) {
     return failure(error, 'write')
   }
 }
 
-const newTab = (sheetId: number) => [
+/** One request, so Google applies all of it or nothing. A missing tab is created. */
+export async function writeTab(
+  title: string,
+  tab: { sheetId: number; rows: string[][] } | null,
+  rows: string[][],
+  rowCount: number
+) {
+  const sheetId = tab?.sheetId ?? randomInt(1, 2 ** 31 - 1)
+  // Rows that are no longer needed are emptied by the same request.
+  const empty = Array.from({ length: Math.max(0, (tab?.rows.length ?? 0) - rows.length) }, () => rows[0].map(() => ''))
+  // Texts are stored as texts and never run as formulas.
+  await sheets(':batchUpdate', {
+    method: 'POST',
+    body: JSON.stringify({
+      requests: [
+        ...(tab ? [] : newTab(sheetId, title, rowCount, rows[0].length)),
+        {
+          updateCells: {
+            start: { sheetId, rowIndex: 0, columnIndex: 0 },
+            rows: [...rows, ...empty].map((row) => ({
+              values: row.map((text) => (text ? { userEnteredValue: { stringValue: text } } : {})),
+            })),
+            fields: 'userEnteredValue',
+          },
+        },
+      ],
+    }),
+  })
+}
+
+const newTab = (sheetId: number, title: string, rowCount: number, columnCount: number) => [
   {
     addSheet: {
       properties: {
-        ...{ sheetId, title: TAB },
-        gridProperties: { rowCount: 1000, columnCount: HEADER.length, frozenRowCount: 1 },
+        ...{ sheetId, title },
+        gridProperties: { rowCount, columnCount, frozenRowCount: 1 },
       },
     },
   },
