@@ -205,15 +205,15 @@ export function authOrigin() {
   return origin.origin
 }
 
-/** The one page outside the platform surfaces that sends its owner here to sign in. */
-const OWNER_PUBLISHING_PANEL = 'https://gez.qdip.ai/panel'
+/** The only pages outside the platform surfaces that send their owner here to sign in. */
+const OWNER_PANEL_PAGES = ['https://gez.qdip.ai/panel', 'https://gez.qdip.ai/panel/plan']
 
 export function safeReturnTo(value: string | null | undefined) {
   if (!value || value.length > 2048) return PLATFORM_ORIGINS.site + '/en'
   try {
     const url = new URL(value)
     if (url.username || url.password) return PLATFORM_ORIGINS.site + '/en'
-    if (url.href === OWNER_PUBLISHING_PANEL) return url.href
+    if (OWNER_PANEL_PAGES.includes(url.href)) return url.href
     if (!Object.values(PLATFORM_ORIGINS).some((origin) => new URL(origin).origin === url.origin))
       return PLATFORM_ORIGINS.site + '/en'
     return url.href
