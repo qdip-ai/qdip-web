@@ -25,6 +25,8 @@ export type Post = {
   changed: boolean
   /** READY in the sheet, so the publisher may take it, whatever the state above says. */
   approved: boolean
+  /** A draft stopped by an explicit line in the notes. */
+  hold: boolean
   /** Why the publisher could not publish this post even if it were approved. */
   blocked: string
 }
@@ -179,6 +181,9 @@ const editorial = (notes: string) =>
     .filter((line) => !DECISION.test(line))
     .join('\n')
 
+/** The line the sheet uses for a stopped post, «IG-10 • HOLD / НЕ ПУБЛІКУВАТИ • …». The word inside a sentence does not count. */
+const HOLD = /^(?:[\w-]+ • )?HOLD \/ НЕ ПУБЛІКУВАТИ(?= •|\s*$)/m
+
 const slotsOf = (cells: Row['cells']) => [cells.media, cells.slide2, cells.slide3, cells.slide4, cells.slide5]
 const sixthOf = (cells: Row['cells']) =>
   /6-й слайд:\s*(https:\/\/\S+?)[.,]?(?:\s|$)/.exec(editorial(cells.notes))?.[1] ?? ''
@@ -235,6 +240,7 @@ function toPost({ number, cells }: Row): Post {
     by: revise ? by : '',
     changed: changed && !busy,
     approved: cells.status === 'READY' && !busy,
+    hold: cells.status === 'DRAFT' && !busy && HOLD.test(editorial(cells.notes)),
     blocked,
   }
 }

@@ -246,6 +246,23 @@ describe('publishing queue', () => {
     expect((await send({ id: 'P-2', revision, action: 'approve' })).status).toBe(409)
   })
 
+  it('reads an explicit stop from the notes of a draft and nothing else', async () => {
+    const hold = async (notes: string) => {
+      table[2][5] = notes
+      return (await posts())['P-2'].hold
+    }
+    expect(await hold('P-2 • HOLD / НЕ ПУБЛІКУВАТИ • 26.12 власник підтвердив: дубль')).toBe(true)
+    expect(await hold('ЗНЯТО • 2026-12-31 13:00 • власник у панелі • версія 0123456789ab\nHOLD / НЕ ПУБЛІКУВАТИ')).toBe(
+      true
+    )
+    expect(await hold('')).toBe(false)
+    expect(await hold('Знято з HOLD / НЕ ПУБЛІКУВАТИ • можна погоджувати')).toBe(false)
+    const words = 'ДООПРАЦЮВАТИ • 2026-12-31 13:00 • власник у панелі • версія 0123456789ab • HOLD / НЕ ПУБЛІКУВАТИ'
+    expect(await hold(words)).toBe(false)
+    table[2][0] = 'READY'
+    expect(await hold('P-2 • HOLD / НЕ ПУБЛІКУВАТИ')).toBe(false)
+  })
+
   it('says that the publisher may still take a post that is not ready any more, and lets the owner stop it', async () => {
     const before = await posts()
     expect(['P-1', 'P-2', 'P-3'].map((id) => before[id].approved)).toEqual([false, false, true])
