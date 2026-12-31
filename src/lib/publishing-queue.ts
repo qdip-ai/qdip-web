@@ -107,7 +107,7 @@ async function accessToken(account: z.infer<typeof accountSchema>) {
   return token.value
 }
 
-async function sheets(path: string, init: RequestInit = {}) {
+export async function sheets(path: string, init: RequestInit = {}) {
   const config = settings()
   if (!config) throw new NotConnected()
   const response = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${config.sheet}${path}`, {
@@ -120,7 +120,7 @@ async function sheets(path: string, init: RequestInit = {}) {
   return response.json() as Promise<unknown>
 }
 
-class NotConnected extends Error {}
+export class NotConnected extends Error {}
 
 const cellsOf = (line: string[], position: Record<Column, number>) =>
   Object.fromEntries(Object.entries(position).map(([key, index]) => [key, (line[index] ?? '').trim()])) as Record<
@@ -180,7 +180,7 @@ const sixthOf = (cells: Row['cells']) =>
 const mediaOf = (cells: Row['cells']) =>
   (cells.kind === 'CAROUSEL' ? [...slotsOf(cells), sixthOf(cells)] : [cells.media]).flatMap(mediaFrom)
 
-const digest = (value: unknown, length: number) =>
+export const digest = (value: unknown, length: number) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, length)
 
 /** The same conditions the publishing scenario has: a post it would silently skip cannot be approved. */
