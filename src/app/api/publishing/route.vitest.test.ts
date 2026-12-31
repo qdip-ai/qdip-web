@@ -253,7 +253,10 @@ describe('publishing queue', () => {
     const { state, approved, changed, blocked, revision } = (await posts())['P-3']
     expect([state, approved, changed]).toEqual(['wait', true, false])
     expect(blocked).not.toBe('')
-    expect(await send({ id: 'P-3', revision, action: 'reset' })).toMatchObject({ status: 200, post: { approved: false } })
+    expect(await send({ id: 'P-3', revision, action: 'reset' })).toMatchObject({
+      status: 200,
+      post: { approved: false },
+    })
     expect(table[3][0]).toBe('DRAFT')
   })
 
