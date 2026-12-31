@@ -129,6 +129,12 @@ export async function sheets(path: string, init: RequestInit = {}) {
 
 export class NotConnected extends Error {}
 
+export function unavailable(error: unknown): [number, { reason: string }] {
+  if (error instanceof NotConnected) return [503, { reason: 'Таблицю ще не підключено.' }]
+  console.error('publishing access: failed:', error instanceof Error ? error.message : 'unknown')
+  return [502, { reason: 'Google Таблиця не відповідає.' }]
+}
+
 const cellsOf = (line: string[], position: Record<Column, number>) =>
   Object.fromEntries(Object.entries(position).map(([key, index]) => [key, (line[index] ?? '').trim()])) as Record<
     Column,

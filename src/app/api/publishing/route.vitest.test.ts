@@ -188,6 +188,18 @@ describe('publishing queue', () => {
       expect(ownerAccess(request(null, undefined, smm)).status).toBe(403)
     })
 
+    it('does not see or change personal posts', async () => {
+      table[2][12] = 'DI-07'
+      const { revision } = (await posts())['DI-07']
+      const body = await (await GET(request(null, undefined, smm))).json()
+      expect(body.posts.map((post: { id: string }) => post.id)).not.toContain('DI-07')
+      expect(body.posts.length).toBe(Object.keys(await posts()).length - 1)
+      const change = { id: 'DI-07', revision, action: 'revise', note: 'x' }
+      expect((await POST(request(null, change, smm))).status).toBe(404)
+      expect(writes).toEqual([])
+      expect((await send(change)).status).toBe(200)
+    })
+
     it('records who wrote an edit and lets the owner decide', async () => {
       const fixed = await act('P-2', { action: 'revise', note: 'Better picture' })
       expect(fixed).toMatchObject({ status: 200, post: { state: 'fix', note: 'Better picture' } })

@@ -2,6 +2,7 @@ import { generateKeyPairSync } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { attachSession } from '@/lib/qdip-oidc'
+import { GET as readAccess, POST as writeAccess } from '../access/route'
 import { GET, POST } from './route'
 
 vi.mock('server-only', () => ({}))
@@ -9,6 +10,8 @@ vi.mock('server-only', () => ({}))
 const key = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' })
 /** null: the tab does not exist yet. */
 let tab: string[][] | null
+/** The tab with what the manager sees; null: the owner has not set it yet. */
+let access: string[][] | null
 let writes: number
 let down: boolean
 
@@ -23,17 +26,27 @@ const google = vi.fn(async (input: string | URL | Request, init: RequestInit = {
       sheets: [
         { properties: { sheetId: 0, title: 'Queue' } },
         ...(tab ? [{ properties: { sheetId: 5, title: 'План' } }] : []),
+        ...(access ? [{ properties: { sheetId: 6, title: 'Доступ' } }] : []),
       ],
     })
   if (path === `/values/${encodeURIComponent('План')}?valueRenderOption=FORMATTED_VALUE`) {
     const values = tab!.map((row) => row.slice(0, row.findLastIndex(Boolean) + 1))
     return Response.json({ values: values.slice(0, values.findLastIndex((row) => row.length) + 1) })
   }
+  if (path === `/values/${encodeURIComponent('Доступ')}?valueRenderOption=FORMATTED_VALUE`)
+    return Response.json({ values: access })
   expect(path).toBe(':batchUpdate')
   const { requests } = JSON.parse(String(init.body))
   const added = requests.find((r: object) => 'addSheet' in r)?.addSheet.properties
-  expect(Boolean(added)).toBe(!tab)
   const { start, rows, fields } = requests.at(-1).updateCells
+  if (added?.title === 'Доступ' || start.sheetId === 6) {
+    expect(Boolean(added)).toBe(!access)
+    access = rows.map((row: { values: { userEnteredValue: { stringValue: string } }[] }) =>
+      row.values.map((cell) => cell.userEnteredValue.stringValue)
+    )
+    return Response.json({})
+  }
+  expect(Boolean(added)).toBe(!tab)
   expect(fields).toBe('userEnteredValue')
   expect(start).toEqual({ sheetId: added?.sheetId ?? 5, rowIndex: 0, columnIndex: 0 })
   tab ??= []
@@ -82,6 +95,12 @@ const save = async (revision: string | null, body: object) => {
   const response = await POST(request(['qdip_pixel'], { revision, plan: body }))
   return { status: response.status, ...(await response.json()) }
 }
+/** The same as load and save, for a person who prepares posts. */
+const managed = async (body?: object) => {
+  const response = await (body ? POST(request(['qdip_smm'], body)) : GET(request(['qdip_smm'])))
+  return { status: response.status, ...(await response.json()) }
+}
+const allow = (rights: object) => writeAccess(request(['qdip_pixel'], rights))
 const task = (id: string, s: string, more: object = {}) => ({
   ...{ id, s, dir: 'so', title: `Block ${id}`, who: 'Ви', date: '2027-01-05', st: 'plan', note: '', x: null, y: null },
   ...more,
@@ -115,6 +134,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   google.mockClear()
   tab = null
+  access = null
   writes = 0
   down = false
 })
@@ -137,14 +157,15 @@ describe('the marketing plan', () => {
   })
 
   it('can be changed by a person who prepares posts', async () => {
-    const saved = await POST(request(['qdip_smm'], { revision: null, plan: plan() }))
-    expect(saved.status).toBe(200)
-    expect((await saved.json()).owner).toBe(false)
-    expect((await GET(request(['qdip_smm']))).status).toBe(200)
+    expect((await POST(request(['qdip_smm'], { revision: null, plan: plan() }))).status).toBe(403)
+    await save(null, plan())
+    const seen = await managed()
+    expect(seen).toMatchObject({ status: 200, owner: false, plan: plan() })
+    expect((await managed({ revision: seen.revision, plan: plan() })).status).toBe(200)
   })
 
   it('creates the tab once and returns the same plan', async () => {
-    expect(await load()).toEqual({ status: 200, plan: null, revision: null, owner: true })
+    expect(await load()).toEqual({ status: 200, plan: null, revision: null, owner: true, hidden: [] })
     const first = await save(null, plan())
     expect(first).toMatchObject({ status: 200, plan: plan() })
     expect(await load()).toEqual(first)
@@ -205,5 +226,83 @@ describe('the marketing plan', () => {
     vi.stubEnv('PUBLISHING_GOOGLE_ACCOUNT', '')
     expect((await load()).status).toBe(503)
     expect(writes).toBe(0)
+  })
+
+  describe('for a manager', () => {
+    const START = { so: true, qd: true, di: false, posts: false }
+    const personal = () => ({
+      ...plan(),
+      tasks: [...plan().tasks, task('mine', 's2', { dir: 'di', title: 'Secret', x: 0, y: 86 })],
+    })
+    beforeEach(() => save(null, personal()))
+
+    it('never sends what the owner hides', async () => {
+      const seen = await managed()
+      expect(seen.plan).toEqual(plan())
+      expect(seen.hidden).toEqual(['di'])
+      expect(JSON.stringify(seen)).not.toContain('Secret')
+      expect((await load()).plan).toEqual(personal())
+      await allow({ ...START, qd: false })
+      expect((await managed()).plan.tasks.map((t: { id: string }) => t.id)).toEqual(['t1', 't3'])
+      await allow({ ...START, di: true })
+      expect((await managed()).plan).toEqual(personal())
+    })
+
+    it('keeps hidden blocks when the manager saves', async () => {
+      const { revision } = await managed()
+      const next = plan()
+      next.tasks = [next.tasks[2]]
+      const saved = await managed({ revision, plan: next })
+      expect(saved).toMatchObject({ status: 200, plan: next })
+      expect(JSON.stringify(saved)).not.toContain('Secret')
+      expect(await managed()).toEqual(saved)
+      const whole = (await load()).plan.tasks
+      expect(whole).toHaveLength(2)
+      expect(whole).toContainEqual(personal().tasks[3])
+    })
+
+    it('refuses to remove a stage with hidden blocks, to take their id or to write into a hidden direction', async () => {
+      const { revision } = await managed()
+      const before = structuredClone(tab)
+      const stage = { ...plan(), stages: [plan().stages[0]], tasks: plan().tasks.slice(0, 2) }
+      expect((await managed({ revision, plan: stage })).status).toBe(422)
+      const same = { ...plan(), tasks: [...plan().tasks, task('mine', 's1')] }
+      expect((await managed({ revision, plan: same })).status).toBe(422)
+      const hidden = { ...plan(), tasks: [...plan().tasks, task('new', 's1', { dir: 'di' })] }
+      expect((await managed({ revision, plan: hidden })).status).toBe(403)
+      expect(tab).toEqual(before)
+    })
+
+    it('cannot save a plan opened before the rights were changed', async () => {
+      const narrow = await managed()
+      await allow({ ...START, di: true })
+      expect((await managed({ revision: narrow.revision, plan: narrow.plan })).status).toBe(409)
+      const wide = await managed()
+      await allow(START)
+      expect((await managed({ revision: wide.revision, plan: wide.plan })).status).toBe(409)
+      expect((await load()).plan).toEqual(personal())
+    })
+
+    it('lets only the owner read and change the rights', async () => {
+      expect((await readAccess(request(null))).status).toBe(401)
+      expect((await readAccess(request(['qdip_smm']))).status).toBe(403)
+      expect((await writeAccess(request(['qdip_smm'], { ...START, di: true }))).status).toBe(403)
+      expect((await writeAccess(request(['qdip_pixel'], START, { origin: 'https://studio.qdip.ai' }))).status).toBe(403)
+      expect((await allow({ ...START, di: 'yes' })).status).toBe(422)
+      expect(access).toBeNull()
+      expect(await (await readAccess(request(['qdip_pixel']))).json()).toEqual({ rights: START })
+      expect((await allow({ ...START, posts: true })).status).toBe(200)
+      expect(access).toContainEqual(['di', 'Особисте', 'Ні'])
+      expect(await (await readAccess(request(['qdip_pixel']))).json()).toEqual({ rights: { ...START, posts: true } })
+    })
+
+    it('hides whatever is not clear in the sheet and shows nothing when it cannot be read', async () => {
+      access = [['ID'], ['so', '', 'Так'], ['qd', '', 'мабуть'], ['di', '', 'Ні'], ['di', '', 'Так']]
+      expect((await managed()).hidden).toEqual(['qd', 'di'])
+      down = true
+      const failed = await managed()
+      expect(failed.status).toBe(502)
+      expect(failed.plan).toBeUndefined()
+    })
   })
 })
