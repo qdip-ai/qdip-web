@@ -47,8 +47,9 @@ const google = vi.fn(async (input: string | URL | Request, init: RequestInit = {
     return Response.json({})
   }
   if (path === '/values:batchGetByDataFilter') {
-    const values = marked(body.dataFilters[0]).map((line) => [...line])
-    beforeWrite?.()
+    const header = body.dataFilters[0].a1Range === 'Queue!1:1'
+    const values = header ? [[...table[0]]] : marked(body.dataFilters[0]).map((line) => [...line])
+    if (!header) beforeWrite?.()
     return Response.json({ valueRanges: values.length ? [{ valueRange: { values } }] : [] })
   }
   expect(path).toBe('/values:batchUpdateByDataFilter')
@@ -134,7 +135,7 @@ beforeEach(() => {
         })[name] ?? ''
     )
   table = [
-    HEADER,
+    [...HEADER],
     row('PUBLISHED', 'P-1', '2026-12-20 09:00', 'IMAGE', { 'Media ID': '17' }),
     row('DRAFT', 'P-2', '2027-01-05 19:00'),
     row('READY', 'P-3', '2027-01-07 19:00', 'REELS'),
@@ -306,6 +307,7 @@ describe('publishing queue', () => {
     ['a row was added above', () => table.splice(1, 0, [...table[1]])],
     ['the publisher took the post', () => (table[2][0] = 'PROCESSING')],
     ['the text was edited', () => (table[2][1] = 'Edited')],
+    ['columns were moved', () => table.forEach((line) => ([line[0], line[1]] = [line[1], line[0]]))],
   ])('writes nothing at all when %s before the row was marked', async (_, change) => {
     const { revision } = (await posts())['P-2']
     let expected = ''
@@ -317,6 +319,22 @@ describe('publishing queue', () => {
     expect(writes).toEqual([])
     expect(JSON.stringify(table)).toBe(expected)
     expect(marks.size).toBe(0)
+  })
+
+  it('leaves a post alone while the publisher may be taking it, except for stopping it', async () => {
+    table[3][6] = '2026-12-31 14:59'
+    const { revision } = (await posts())['P-3']
+    const at = '2027-01-10 19:00'
+    expect((await send({ id: 'P-3', revision, action: 'move', at })).status).toBe(409)
+    expect((await send({ id: 'P-3', revision, action: 'approve', at })).status).toBe(409)
+    expect(writes).toEqual([])
+    expect((await send({ id: 'P-3', revision, action: 'reset' })).status).toBe(200)
+    expect(table[3][0]).toBe('DRAFT')
+    // The time has passed and the publisher will not take it any more.
+    table[3][0] = 'READY'
+    table[3][6] = '2026-12-31 12:59'
+    const late = (await posts())['P-3'].revision
+    expect((await send({ id: 'P-3', revision: late, action: 'move', at })).status).toBe(200)
   })
 
   it('does not report success when the same row changed at the last moment', async () => {

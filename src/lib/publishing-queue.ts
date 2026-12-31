@@ -260,7 +260,7 @@ const valuesSchema = z.object({ values: z.array(z.array(z.coerce.string())).defa
 
 /**
  * Writes into the row itself, not into a row number. A temporary mark is attached to the row, the row is read by that
- * mark and must still be what the owner saw, and only then the cells are written by the same mark. If rows are moved,
+ * mark, it and the column names must still be what the owner saw, and only then the cells are written by the same mark. If rows are moved,
  * added or removed meanwhile, the mark goes with the row. Google Sheets has no conditional write, so a change of the
  * same row between the last read and the write can only be noticed afterwards.
  */
@@ -289,11 +289,14 @@ async function writeToRow(row: Row, position: Record<Column, number>, cells: Par
     ],
   })
   try {
-    const marked = z
-      .object({ valueRanges: z.array(z.object({ valueRange: valuesSchema })).length(1) })
-      .parse(await post('/values:batchGetByDataFilter', { dataFilters: [dataFilter], majorDimension: 'ROWS' }))
-    const now = cellsOf(marked.valueRanges[0].valueRange.values[0] ?? [], position)
-    if (digest(now, 16) !== digest(row.cells, 16)) return 'changed'
+    const read = async (filter: object) =>
+      z
+        .object({ valueRanges: z.array(z.object({ valueRange: valuesSchema })).length(1) })
+        .parse(await post('/values:batchGetByDataFilter', { dataFilters: [filter], majorDimension: 'ROWS' }))
+        .valueRanges[0].valueRange.values[0] ?? []
+    const [header, current] = await Promise.all([read({ a1Range: `${TAB}!1:1` }), read(dataFilter)])
+    const columnsMoved = Object.entries(position).some(([key, at]) => header[at]?.trim() !== COLUMNS[key as Column])
+    if (columnsMoved || digest(cellsOf(current, position), 16) !== digest(row.cells, 16)) return 'changed'
     // null leaves a cell as it is.
     const line: (string | null)[] = Array(Math.max(...Object.values(position)) + 1).fill(null)
     for (const [key, value] of Object.entries(cells)) line[position[key as Column]] = value
@@ -328,12 +331,16 @@ async function write(decision: Decision, now: number): Promise<DecisionResult> {
     const at = decision.at ?? seen.at
     if (decision.action === 'move' && !decision.at) return { status: 422, reason: 'Оберіть дату й час.' }
     if (decision.action === 'revise' && !decision.note) return { status: 422, reason: 'Напишіть, що виправити.' }
+    // The publisher takes a READY picture or video up to two hours before its time, and a carousel up to four.
+    const hours = row.cells.kind === 'CAROUSEL' ? 4 : 2
+    const soon = inWarsaw(now + hours * 3_600_000)
+    // In that time only stopping is allowed: refusing it would be worse than a rare clash with the publisher.
+    const taking = row.cells.status === 'READY' && seen.at && seen.at >= inWarsaw(now).slice(0, 13) && seen.at < soon
+    if (taking && (decision.action === 'approve' || decision.action === 'move'))
+      return { status: 409, reason: 'Допис уже готується до публікації. Зараз його можна лише зняти.' }
     if (decision.action === 'approve' && seen.blocked) return { status: 422, reason: seen.blocked }
     if (decision.action === 'approve' || decision.at) {
-      // The publisher prepares a picture or a video one hour ahead and a carousel three hours ahead.
-      const hours = row.cells.kind === 'CAROUSEL' ? 4 : 2
-      if (!at || at < inWarsaw(now + hours * 3_600_000))
-        return { status: 422, reason: `Оберіть час щонайменше за ${hours} години від зараз.` }
+      if (!at || at < soon) return { status: 422, reason: `Оберіть час щонайменше за ${hours} години від зараз.` }
     }
 
     const cells: Partial<Record<Column, string>> = {}
