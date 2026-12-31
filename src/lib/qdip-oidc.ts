@@ -5,7 +5,7 @@ import type { JsonWebKey as NodeJsonWebKey } from 'node:crypto'
 import type { NextRequest, NextResponse } from 'next/server'
 import { PLATFORM_ORIGINS } from '@/routing-config'
 
-type Role = 'studio' | 'observatory_admin' | 'qdip_pixel'
+type Role = 'studio' | 'observatory_admin' | 'qdip_pixel' | 'qdip_smm'
 type Session = {
   sub: string
   issuer: string
@@ -71,13 +71,10 @@ function roleConfig(): QdipRoleConfig | null {
   return { projectId, organizationId, studioKey, adminKey }
 }
 
+const ROLES: unknown[] = ['studio', 'observatory_admin', 'qdip_pixel', 'qdip_smm'] satisfies Role[]
+
 function validRoles(value: unknown): value is Role[] {
-  return (
-    Array.isArray(value) &&
-    value.length <= 3 &&
-    value.every((role) => role === 'studio' || role === 'observatory_admin' || role === 'qdip_pixel') &&
-    new Set(value).size === value.length
-  )
+  return Array.isArray(value) && value.every((role) => ROLES.includes(role)) && new Set(value).size === value.length
 }
 
 /** Only exact registered QDIP Web post-logout URIs may be sent to Zitadel. */
@@ -120,6 +117,11 @@ export function canAccessAccounting(session: Session) {
   return validRoles(session.roles) && session.roles.includes('qdip_pixel')
 }
 
+/** Publications and the marketing plan only. Costs and statistics stay with qdip_pixel. */
+export function canEditPublications(session: Session) {
+  return validRoles(session.roles) && session.roles.includes('qdip_smm')
+}
+
 export function isAllowedSession(session: Session) {
   return validRoles(session.roles)
 }
@@ -146,6 +148,7 @@ function rolesFromClaims(claims: Record<string, unknown>): Role[] {
   if (assignedToOrganization(config.studioKey)) roles.push('studio')
   if (assignedToOrganization(config.adminKey)) roles.push('observatory_admin')
   if (assignedToOrganization('qdip_pixel')) roles.push('qdip_pixel')
+  if (assignedToOrganization('qdip_smm')) roles.push('qdip_smm')
   return roles
 }
 

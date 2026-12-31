@@ -136,8 +136,15 @@ describe('the marketing plan', () => {
     expect(google).not.toHaveBeenCalled()
   })
 
+  it('can be changed by a person who prepares posts', async () => {
+    const saved = await POST(request(['qdip_smm'], { revision: null, plan: plan() }))
+    expect(saved.status).toBe(200)
+    expect((await saved.json()).owner).toBe(false)
+    expect((await GET(request(['qdip_smm']))).status).toBe(200)
+  })
+
   it('creates the tab once and returns the same plan', async () => {
-    expect(await load()).toEqual({ status: 200, plan: null, revision: null })
+    expect(await load()).toEqual({ status: 200, plan: null, revision: null, owner: true })
     const first = await save(null, plan())
     expect(first).toMatchObject({ status: 200, plan: plan() })
     expect(await load()).toEqual(first)

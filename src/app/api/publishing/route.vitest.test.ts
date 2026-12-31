@@ -2,6 +2,8 @@ import { createHash, generateKeyPairSync } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { attachSession } from '@/lib/qdip-oidc'
+import { GET as panelAccess } from '../panel-access/route'
+import { GET as ownerAccess } from '../owner-access/route'
 import { GET, POST } from './route'
 
 vi.mock('server-only', () => ({}))
@@ -64,7 +66,7 @@ const google = vi.fn(async (input: string | URL | Request, init: RequestInit = {
 })
 
 type Roles = Parameters<typeof attachSession>[2]['roles']
-function cookie(roles: Roles) {
+function cookie(roles: Roles, displayName?: string) {
   const response = NextResponse.json({})
   attachSession(response, new NextRequest('https://qdip.ai/'), {
     sub: 'owner',
@@ -74,6 +76,7 @@ function cookie(roles: Roles) {
     organizationId: '987654321',
     expiresAt: Math.floor(Date.now() / 1000) + 900,
     roles,
+    displayName,
   })
   return response.cookies
     .getAll()
@@ -160,6 +163,54 @@ describe('publishing queue', () => {
     expect((await POST(request(['qdip_pixel'], decision, { 'x-panel': '' }))).status).toBe(415)
     expect((await POST(request(['qdip_pixel'], decision, { 'content-type': 'text/plain' }))).status).toBe(415)
     expect(google).not.toHaveBeenCalled()
+  })
+
+  describe('for a person who prepares posts', () => {
+    const smm = { cookie: '' }
+    beforeEach(() => (smm.cookie = cookie(['qdip_smm'], 'Ada • власник у панелі')))
+    const act = async (id: string, body: object) => {
+      const { revision } = (await posts())[id]
+      const response = await POST(request(null, { id, revision, ...body }, smm))
+      return { status: response.status, ...(await response.json()) }
+    }
+
+    it('opens the panel but not costs and statistics', async () => {
+      const list = await GET(request(null, undefined, smm))
+      expect(list.status).toBe(200)
+      expect((await list.json()).owner).toBe(false)
+      expect((await (await GET(request(['qdip_pixel']))).json()).owner).toBe(true)
+      expect((await (await GET(request(['qdip_smm', 'qdip_pixel']))).json()).owner).toBe(true)
+      expect(panelAccess(request(null, undefined, smm)).status).toBe(204)
+      expect(panelAccess(request(['qdip_pixel'])).status).toBe(204)
+      expect(panelAccess(request(['studio', 'observatory_admin'])).status).toBe(403)
+      expect(panelAccess(request(null)).status).toBe(401)
+      expect(panelAccess(request(null, undefined, { ...smm, host: 'studio.qdip.ai' })).status).toBe(403)
+      expect(ownerAccess(request(null, undefined, smm)).status).toBe(403)
+    })
+
+    it('records who wrote an edit and lets the owner decide', async () => {
+      const fixed = await act('P-2', { action: 'revise', note: 'Better picture' })
+      expect(fixed).toMatchObject({ status: 200, post: { state: 'fix', note: 'Better picture' } })
+      expect(fixed.post.by).toBe('SMM Ada власник у панелі')
+      expect((await act('P-2', { action: 'move', at: '2027-01-09 19:00' })).status).toBe(200)
+      expect((await act('P-2', { action: 'reset' })).post).toMatchObject({ state: 'wait', by: '' })
+      const { revision } = (await posts())['P-2']
+      expect((await send({ id: 'P-2', revision, action: 'approve' })).status).toBe(200)
+    })
+
+    it('cannot approve or change what the owner decided', async () => {
+      expect((await act('P-2', { action: 'approve' })).status).toBe(403)
+      const { revision } = (await posts())['P-2']
+      await send({ id: 'P-2', revision, action: 'revise', note: 'Owner note' })
+      writes = []
+      expect((await posts())['P-2'].by).toBe('власник')
+      expect((await act('P-2', { action: 'revise', note: 'x' })).status).toBe(403)
+      expect((await act('P-2', { action: 'reset' })).status).toBe(403)
+      for (const action of ['revise', 'reset', 'move'])
+        expect((await act('P-3', { action, note: 'x', at: '2027-01-09 19:00' })).status).toBe(403)
+      expect(writes).toEqual([])
+      expect((await posts())['P-3'].state).toBe('ok')
+    })
   })
 
   it('reads the sheet as it is', async () => {
