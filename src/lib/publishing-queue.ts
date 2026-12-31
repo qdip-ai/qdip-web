@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { createHash, createSign } from 'node:crypto'
+import { createHash, createSign, randomInt } from 'node:crypto'
 import { z } from 'zod'
 
 /**
@@ -110,7 +110,7 @@ async function accessToken(account: z.infer<typeof accountSchema>) {
 async function sheets(path: string, init: RequestInit = {}) {
   const config = settings()
   if (!config) throw new NotConnected()
-  const response = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${config.sheet}/values${path}`, {
+  const response = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${config.sheet}${path}`, {
     ...init,
     headers: { Authorization: `Bearer ${await accessToken(config.account)}`, 'Content-Type': 'application/json' },
     cache: 'no-store',
@@ -122,14 +122,17 @@ async function sheets(path: string, init: RequestInit = {}) {
 
 class NotConnected extends Error {}
 
-const letter = (index: number): string =>
-  (index >= 26 ? letter(Math.floor(index / 26) - 1) : '') + String.fromCharCode(65 + (index % 26))
+const cellsOf = (line: string[], position: Record<Column, number>) =>
+  Object.fromEntries(Object.entries(position).map(([key, index]) => [key, (line[index] ?? '').trim()])) as Record<
+    Column,
+    string
+  >
 
 /** Columns are found by their names, so moving a column in the sheet cannot send a decision to a wrong cell. */
 async function readRows() {
   const body = z
     .object({ values: z.array(z.array(z.coerce.string())).default([]) })
-    .parse(await sheets(`/${TAB}!A1:AZ1000?valueRenderOption=FORMATTED_VALUE`))
+    .parse(await sheets(`/values/${TAB}!A1:AZ1000?valueRenderOption=FORMATTED_VALUE`))
   const [header = [], ...lines] = body.values
   const position = Object.fromEntries(
     Object.entries(COLUMNS).map(([key, name]) => {
@@ -139,9 +142,7 @@ async function readRows() {
   ) as Record<Column, number>
   const rows: Row[] = lines.map((line, i) => ({
     number: i + 2,
-    cells: Object.fromEntries(
-      Object.entries(position).map(([key, index]) => [key, (line[index] ?? '').trim()])
-    ) as Record<Column, string>,
+    cells: cellsOf(line, position),
   }))
   return { rows: rows.filter(({ cells }) => cells.status), position }
 }
@@ -157,7 +158,9 @@ function mediaFrom(link: string): string[] {
     const id = url.searchParams.get('id') ?? /^\/file\/d\/([^/]+)/.exec(url.pathname)?.[1] ?? ''
     return /^[\w-]{20,100}$/.test(id) ? [id] : []
   }
-  return url.origin === STORAGE && /^\/[\w./%-]+$/.test(url.pathname) ? [url.origin + url.pathname] : []
+  return url.href === link && url.origin === STORAGE && /^\/[\w./%-]+$/.test(url.pathname) && !url.search && !url.hash
+    ? [link]
+    : []
 }
 
 /** The topmost such line in the notes is the owner's last decision; it names the version it was made for. */
@@ -185,16 +188,21 @@ function blockedBy(cells: Row['cells'], media: string[]) {
   if (!['IMAGE', 'REELS', 'CAROUSEL'].includes(cells.kind)) return 'Невідомий формат допису.'
   if (!cells.text) return 'Немає тексту.'
   if (!media.length) return 'Немає файлу, який можна показати.'
+  if (/^https:\/\/drive\.google\.com\/file\//.test(cells.media))
+    return 'Посилання веде на сторінку Диска, а не на файл.'
   if (cells.kind !== 'CAROUSEL') return ''
   if (sixthOf(cells)) return 'У каруселі 6 слайдів, а публікація підтримує рівно 5.'
-  if (slotsOf(cells).some((link) => !link)) return 'У каруселі має бути рівно 5 слайдів окремими файлами.'
+  if (slotsOf(cells).some((link) => mediaFrom(link).length !== 1))
+    return 'У каруселі має бути рівно 5 слайдів окремими файлами.'
   if (cells.assets !== 'VERIFIED') return 'Файли каруселі ще не перевірено.'
   if (slotsOf(cells).some((link) => !link.startsWith(`${STORAGE}/`)))
     return 'Файли каруселі ще не у сховищі для публікації.'
   return ''
 }
 
-const versionOf = (cells: Row['cells'], media: string[]) => digest([cells.kind, cells.text, cells.alt, media], 12)
+/** Includes the links exactly as the publisher will read them, not only the files recognised in them. */
+const versionOf = (cells: Row['cells'], media: string[]) =>
+  digest([cells.kind, cells.text, cells.alt, media, slotsOf(cells)], 12)
 
 function toPost({ number, cells }: Row): Post {
   const media = mediaOf(cells)
@@ -247,22 +255,80 @@ export function decide(decision: Decision, now = Date.now()): Promise<DecisionRe
   return result
 }
 
+const post = (path: string, body: object) => sheets(path, { method: 'POST', body: JSON.stringify(body) })
+const valuesSchema = z.object({ values: z.array(z.array(z.coerce.string())).default([]) })
+
+/**
+ * Writes into the row itself, not into a row number. A temporary mark is attached to the row, the row is read by that
+ * mark and must still be what the owner saw, and only then the cells are written by the same mark. If rows are moved,
+ * added or removed meanwhile, the mark goes with the row. Google Sheets has no conditional write, so a change of the
+ * same row between the last read and the write can only be noticed afterwards.
+ */
+async function writeToRow(row: Row, position: Record<Column, number>, cells: Partial<Record<Column, string>>) {
+  const book = z
+    .object({ sheets: z.array(z.object({ properties: z.object({ sheetId: z.number(), title: z.string() }) })) })
+    .parse(await sheets('?fields=sheets.properties(sheetId,title)'))
+  const sheetId = book.sheets.find(({ properties }) => properties.title === TAB)?.properties.sheetId
+  if (sheetId === undefined) throw new Error('No Queue tab')
+  const metadataId = randomInt(1, 2 ** 31 - 1)
+  const dataFilter = { developerMetadataLookup: { metadataId } }
+  await post(':batchUpdate', {
+    requests: [
+      {
+        createDeveloperMetadata: {
+          developerMetadata: {
+            metadataId,
+            metadataKey: 'owner-panel-write',
+            visibility: 'PROJECT',
+            location: {
+              dimensionRange: { sheetId, dimension: 'ROWS', startIndex: row.number - 1, endIndex: row.number },
+            },
+          },
+        },
+      },
+    ],
+  })
+  try {
+    const marked = z
+      .object({ valueRanges: z.array(z.object({ valueRange: valuesSchema })).length(1) })
+      .parse(await post('/values:batchGetByDataFilter', { dataFilters: [dataFilter], majorDimension: 'ROWS' }))
+    const now = cellsOf(marked.valueRanges[0].valueRange.values[0] ?? [], position)
+    if (digest(now, 16) !== digest(row.cells, 16)) return 'changed'
+    // null leaves a cell as it is.
+    const line: (string | null)[] = Array(Math.max(...Object.values(position)) + 1).fill(null)
+    for (const [key, value] of Object.entries(cells)) line[position[key as Column]] = value
+    const written = z.object({ responses: z.array(z.object({ updatedData: valuesSchema })).length(1) }).parse(
+      await post('/values:batchUpdateByDataFilter', {
+        valueInputOption: 'RAW',
+        includeValuesInResponse: true,
+        responseValueRenderOption: 'FORMATTED_VALUE',
+        data: [{ dataFilter, majorDimension: 'ROWS', values: [line] }],
+      })
+    )
+    return cellsOf(written.responses[0].updatedData.values[0] ?? [], position)
+  } finally {
+    await post(':batchUpdate', { requests: [{ deleteDeveloperMetadata: { dataFilter } }] }).catch(() => {
+      console.error('publishing queue: a temporary row mark was not removed')
+    })
+  }
+}
+
 async function write(decision: Decision, now: number): Promise<DecisionResult> {
   try {
     const { rows, position } = await readRows()
     const found = rows.filter(({ cells }) => cells.id === decision.id)
     if (found.length !== 1) return { status: 404, reason: 'Допис у таблиці не знайдено.' }
     const row = found[0]
-    const post = toPost(row)
-    if (post.state === 'done' || post.state === 'busy')
+    const seen = toPost(row)
+    if (seen.state === 'done' || seen.state === 'busy')
       return { status: 409, reason: 'Допис уже публікується або вийшов.' }
-    if (post.revision !== decision.revision)
+    if (seen.revision !== decision.revision)
       return { status: 409, reason: 'Допис у таблиці змінився. Перегляньте його ще раз.' }
 
-    const at = decision.at ?? post.at
+    const at = decision.at ?? seen.at
     if (decision.action === 'move' && !decision.at) return { status: 422, reason: 'Оберіть дату й час.' }
     if (decision.action === 'revise' && !decision.note) return { status: 422, reason: 'Напишіть, що виправити.' }
-    if (decision.action === 'approve' && post.blocked) return { status: 422, reason: post.blocked }
+    if (decision.action === 'approve' && seen.blocked) return { status: 422, reason: seen.blocked }
     if (decision.action === 'approve' || decision.at) {
       // The publisher prepares a picture or a video one hour ahead and a carousel three hours ahead.
       const hours = row.cells.kind === 'CAROUSEL' ? 4 : 2
@@ -282,31 +348,19 @@ async function write(decision: Decision, now: number): Promise<DecisionResult> {
       const word = { approve: 'ПОГОДЖЕНО', revise: 'ДООПРАЦЮВАТИ', reset: 'ЗНЯТО' }[decision.action]
       const note = decision.action === 'revise' ? ` • ${decision.note!.replace(/\s+/g, ' ')}` : ''
       cells.status = decision.action === 'approve' ? 'READY' : 'DRAFT'
-      const line = `${word} • ${inWarsaw(now)} • власник у панелі • версія ${versionOf(row.cells, post.media)}${note}`
+      const line = `${word} • ${inWarsaw(now)} • власник у панелі • версія ${versionOf(row.cells, seen.media)}${note}`
       cells.notes = `${line}\n${row.cells.notes}`.trim()
       // A cell holds 50 000 characters. Older notes are never cut.
       if (cells.notes.length > 49_000) return { status: 422, reason: 'У Notes цього допису немає місця.' }
     }
-    await sheets(':batchUpdate', {
-      method: 'POST',
-      body: JSON.stringify({
-        valueInputOption: 'RAW',
-        data: Object.entries(cells).map(([key, value]) => ({
-          range: `${TAB}!${letter(position[key as Column])}${row.number}`,
-          values: [[value]],
-        })),
-      }),
-    })
-    // Google Sheets has no conditional write. Reading back shows whether the row was moved or taken meanwhile.
-    const after = (await readRows()).rows.find(({ number }) => number === row.number)
-    const same = Object.entries({ ...row.cells, ...cells }).every(
-      ([key, value]) => after?.cells[key as Column] === value
-    )
-    if (!after || !same) {
-      console.error('publishing queue: the row changed during the write:', decision.id, 'row', row.number)
+    const after = await writeToRow(row, position, cells)
+    if (after === 'changed') return { status: 409, reason: 'Допис у таблиці змінився. Перегляньте його ще раз.' }
+    const same = Object.entries({ ...row.cells, ...cells }).every(([key, value]) => after[key as Column] === value)
+    if (!same) {
+      console.error('publishing queue: the row changed during the write:', decision.id)
       return { status: 409, reason: 'Таблицю змінювали одночасно з вами. Перевірте цей допис у таблиці.' }
     }
-    return { status: 200, post: toPost(after) }
+    return { status: 200, post: toPost({ ...row, cells: after }) }
   } catch (error) {
     if (error instanceof NotConnected) return { status: 503, reason: 'Таблицю ще не підключено.' }
     console.error('publishing queue: write failed:', error instanceof Error ? error.message : 'unknown')

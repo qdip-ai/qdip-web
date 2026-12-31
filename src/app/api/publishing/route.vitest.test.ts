@@ -14,29 +14,52 @@ const HEADER = [
 const drive = (n: number) => `https://drive.usercontent.google.com/download?id=${String(n).repeat(24)}&export=download`
 /** sha256 of the kind, text, alt text and files of P-2. */
 const APPROVED = createHash('sha256')
-  .update(JSON.stringify(['IMAGE', 'Text P-2', '', ['1'.repeat(24)]]))
+  .update(JSON.stringify(['IMAGE', 'Text P-2', '', ['1'.repeat(24)], [drive(1), '', '', '', '']]))
   .digest('hex')
   .slice(0, 12)
 let table: string[][]
 let beforeWrite: (() => void) | undefined
-let writes: { range: string; values: string[][] }[][]
+let writes: { id: string; sent: Record<string, string> }[]
+let marks: Map<number, string[]>
+let beforeMark: (() => void) | undefined
 const key = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' })
 
 const google = vi.fn(async (input: string | URL | Request, init: RequestInit = {}) => {
   const url = String(input)
   if (url === 'https://oauth2.googleapis.com/token') return Response.json({ access_token: 't', expires_in: 3600 })
-  if (!url.startsWith('https://sheets.googleapis.com/v4/spreadsheets/sheet-id-for-tests-only/values'))
-    throw new Error(url)
-  if (!url.endsWith(':batchUpdate')) return Response.json({ values: table })
-  const { data, valueInputOption } = JSON.parse(String(init.body))
-  expect(valueInputOption).toBe('RAW')
-  writes.push(data)
-  beforeWrite?.()
-  for (const { range, values } of data) {
-    const [, column, line] = /^Queue!([A-Z])(\d+)$/.exec(range)!
-    table[Number(line) - 1][column.charCodeAt(0) - 65] = values[0][0]
+  const base = 'https://sheets.googleapis.com/v4/spreadsheets/sheet-id-for-tests-only'
+  if (!url.startsWith(base)) throw new Error(url)
+  const path = url.slice(base.length)
+  const body = init.body ? JSON.parse(String(init.body)) : {}
+  // Marks hold the row object itself, as Google keeps them with a row that is moved.
+  const marked = (filter: { developerMetadataLookup: { metadataId: number } }) =>
+    table.filter((line) => line === marks.get(filter.developerMetadataLookup.metadataId))
+  if (path.startsWith('/values/Queue!')) return Response.json({ values: table })
+  if (path.startsWith('?fields=')) return Response.json({ sheets: [{ properties: { sheetId: 7, title: 'Queue' } }] })
+  if (path === ':batchUpdate') {
+    const [{ createDeveloperMetadata: create, deleteDeveloperMetadata: remove }] = body.requests
+    if (create) {
+      const { metadataId, location } = create.developerMetadata
+      expect(location.dimensionRange).toMatchObject({ sheetId: 7, dimension: 'ROWS' })
+      beforeMark?.()
+      marks.set(metadataId, table[location.dimensionRange.startIndex])
+    } else marks.delete(remove.dataFilter.developerMetadataLookup.metadataId)
+    return Response.json({})
   }
-  return Response.json({})
+  if (path === '/values:batchGetByDataFilter') {
+    const values = marked(body.dataFilters[0]).map((line) => [...line])
+    beforeWrite?.()
+    return Response.json({ valueRanges: values.length ? [{ valueRange: { values } }] : [] })
+  }
+  expect(path).toBe('/values:batchUpdateByDataFilter')
+  expect(body.valueInputOption).toBe('RAW')
+  const [line] = marked(body.data[0].dataFilter)
+  const sent: Record<string, string> = {}
+  body.data[0].values[0].forEach((value: string | null, i: number) => {
+    if (value !== null) line[i] = sent[HEADER[i]] = value
+  })
+  writes.push({ id: line[12], sent })
+  return Response.json({ responses: [{ updatedData: { values: [line] } }] })
 })
 
 type Roles = Parameters<typeof attachSession>[2]['roles']
@@ -94,6 +117,8 @@ beforeEach(() => {
   google.mockClear()
   writes = []
   beforeWrite = undefined
+  beforeMark = undefined
+  marks = new Map()
   const row = (status: string, id: string, at: string, kind = 'IMAGE', more: Record<string, string> = {}) =>
     HEADER.map(
       (name) =>
@@ -155,15 +180,9 @@ describe('publishing queue', () => {
   it('approves: DRAFT becomes READY in the same row and the old notes stay', async () => {
     const { revision } = (await posts())['P-2']
     expect(await send({ id: 'P-2', revision, action: 'approve' })).toMatchObject({ status: 200, post: { state: 'ok' } })
-    expect(writes).toEqual([
-      [
-        { range: 'Queue!A3', values: [['READY']] },
-        {
-          range: 'Queue!F3',
-          values: [[`ПОГОДЖЕНО • 2026-12-31 13:00 • власник у панелі • версія ${APPROVED}\nold note`]],
-        },
-      ],
-    ])
+    const Notes = `ПОГОДЖЕНО • 2026-12-31 13:00 • власник у панелі • версія ${APPROVED}\nold note`
+    expect(writes).toEqual([{ id: 'P-2', sent: { Status: 'READY', Notes } }])
+    expect(marks.size).toBe(0)
   })
 
   it('asks again when the text was changed after the approval', async () => {
@@ -234,6 +253,12 @@ describe('publishing queue', () => {
     table[5][15] = ''
     expect(await approve()).toBe(422)
     five(storage, 'VERIFIED')
+    for (const bad of ['5!bad.jpg', '5.jpg?v=2', '5.jpg#x', '../5.jpg']) {
+      five(storage, 'VERIFIED')
+      table[5][16] = `https://qdip-reel-storage-sandbox.up.railway.app/a/${bad}`
+      expect([bad, await approve()]).toEqual([bad, 422])
+    }
+    five(storage, 'VERIFIED')
     table[5][7] = 'STORY'
     expect(await approve()).toBe(422)
     expect(writes).toEqual([])
@@ -267,10 +292,37 @@ describe('publishing queue', () => {
     expect((await posts())['P-2']).toMatchObject({ state: 'wait', changed: true })
   })
 
-  it('does not report success when rows moved during the write', async () => {
+  it('writes into the same post when rows move after the check', async () => {
+    const { revision } = (await posts())['P-2']
+    const other = [...table[3]]
+    beforeWrite = () => ([table[2], table[3]] = [table[3], table[2]])
+    expect((await send({ id: 'P-2', revision, action: 'approve' })).status).toBe(200)
+    expect(table[2]).toEqual(other)
+    expect([table[3][12], table[3][0]]).toEqual(['P-2', 'READY'])
+  })
+
+  it.each([
+    ['rows moved', () => ([table[2], table[3]] = [table[3], table[2]])],
+    ['a row was added above', () => table.splice(1, 0, [...table[1]])],
+    ['the publisher took the post', () => (table[2][0] = 'PROCESSING')],
+    ['the text was edited', () => (table[2][1] = 'Edited')],
+  ])('writes nothing at all when %s before the row was marked', async (_, change) => {
+    const { revision } = (await posts())['P-2']
+    let expected = ''
+    beforeMark = () => {
+      change()
+      expected = JSON.stringify(table)
+    }
+    expect((await send({ id: 'P-2', revision, action: 'approve' })).status).toBe(409)
+    expect(writes).toEqual([])
+    expect(JSON.stringify(table)).toBe(expected)
+    expect(marks.size).toBe(0)
+  })
+
+  it('does not report success when the same row changed at the last moment', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { revision } = (await posts())['P-2']
-    beforeWrite = () => ([table[2], table[3]] = [table[3], table[2]])
+    beforeWrite = () => (table[2][1] = 'Edited')
     expect((await send({ id: 'P-2', revision, action: 'approve' })).status).toBe(409)
   })
 
