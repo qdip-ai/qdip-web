@@ -2,6 +2,7 @@ import 'server-only'
 
 import { createHash, createSign, randomInt } from 'node:crypto'
 import { z } from 'zod'
+import type { PanelPerson } from '@/lib/owner-access'
 
 /**
  * The Instagram queue. The Google Sheet is the only source of truth: posts are read from it and the owner's decisions
@@ -18,6 +19,8 @@ export type Post = {
   revision: string
   state: 'wait' | 'ok' | 'fix' | 'done' | 'busy'
   note: string
+  /** Who wrote the note. */
+  by: string
   /** Approved before, but the text or the files are different now. */
   changed: boolean
   /** Why the publisher could not publish this post even if it were approved. */
@@ -64,7 +67,7 @@ export const decisionSchema = z
   })
   .strict()
 export type Decision = z.infer<typeof decisionSchema>
-export type DecisionResult = { status: 200; post: Post } | { status: 404 | 409 | 422 | 502 | 503; reason: string }
+export type DecisionResult = { status: 200; post: Post } | { status: 403 | 404 | 409 | 422 | 502 | 503; reason: string }
 
 const accountSchema = z.object({ client_email: z.string().email(), private_key: z.string().includes('PRIVATE KEY') })
 
@@ -163,10 +166,11 @@ function mediaFrom(link: string): string[] {
     : []
 }
 
-/** The topmost such line in the notes is the owner's last decision; it names the version it was made for. */
-const DECISION = /^(ПОГОДЖЕНО|ДООПРАЦЮВАТИ|ЗНЯТО) • [^•\n]* • власник у панелі • версія ([0-9a-f]{12})(?: • (.*))?/
+/** The topmost such line in the notes is the last decision; it names who made it and the version it was made for. */
+const DECISION =
+  /^(ПОГОДЖЕНО|ДООПРАЦЮВАТИ|ЗНЯТО) • [^•\n]* • (власник|SMM(?: [^•\n]*)?) у панелі • версія ([0-9a-f]{12})(?: • (.*))?/
 
-/** The owner's own words are never read as instructions about files. */
+/** Words written in the panel are never read as instructions about files. */
 const editorial = (notes: string) =>
   notes
     .split('\n')
@@ -208,7 +212,7 @@ function toPost({ number, cells }: Row): Post {
   const media = mediaOf(cells)
   const current = versionOf(cells, media)
   const last = cells.notes.split('\n').find((line) => DECISION.test(line)) ?? ''
-  const [, word, version, note = ''] = DECISION.exec(last) ?? []
+  const [, word, by = '', version, note = ''] = DECISION.exec(last) ?? []
   const done = cells.status === 'PUBLISHED'
   const taken = Boolean(cells.container || cells.published || cells.children)
   const busy = !done && (!['DRAFT', 'READY'].includes(cells.status) || taken)
@@ -226,6 +230,7 @@ function toPost({ number, cells }: Row): Post {
     revision: digest(cells, 16),
     state: done ? 'done' : busy ? 'busy' : ready ? 'ok' : revise ? 'fix' : 'wait',
     note: revise ? note : '',
+    by: revise ? by : '',
     changed: changed && !busy,
     blocked,
   }
@@ -249,8 +254,8 @@ export async function readQueue(): Promise<QueueResult> {
 let queue: Promise<unknown> = Promise.resolve()
 
 /** Decisions run one after another. The row is read again right before writing: what the owner saw must still be there. */
-export function decide(decision: Decision, now = Date.now()): Promise<DecisionResult> {
-  const result = queue.then(() => write(decision, now))
+export function decide(decision: Decision, person: PanelPerson, now = Date.now()): Promise<DecisionResult> {
+  const result = queue.then(() => write(decision, person, now))
   queue = result.catch(() => undefined)
   return result
 }
@@ -316,7 +321,15 @@ async function writeToRow(row: Row, position: Record<Column, number>, cells: Par
   }
 }
 
-async function write(decision: Decision, now: number): Promise<DecisionResult> {
+/** A person who prepares posts cannot approve, and cannot change what the owner has already decided. */
+function notAllowed(action: Decision['action'], row: Row, seen: Post) {
+  if (action === 'approve') return 'Погоджує лише власник.'
+  if (row.cells.status === 'READY') return 'Допис уже погоджено. Змінити його може лише власник.'
+  if (action !== 'move' && seen.state === 'fix' && seen.by === 'власник') return 'Правку власника змінює лише власник.'
+  return ''
+}
+
+async function write(decision: Decision, person: PanelPerson, now: number): Promise<DecisionResult> {
   try {
     const { rows, position } = await readRows()
     const found = rows.filter(({ cells }) => cells.id === decision.id)
@@ -327,6 +340,9 @@ async function write(decision: Decision, now: number): Promise<DecisionResult> {
       return { status: 409, reason: 'Допис уже публікується або вийшов.' }
     if (seen.revision !== decision.revision)
       return { status: 409, reason: 'Допис у таблиці змінився. Перегляньте його ще раз.' }
+
+    const no = person.owner ? '' : notAllowed(decision.action, row, seen)
+    if (no) return { status: 403, reason: no }
 
     const at = decision.at ?? seen.at
     if (decision.action === 'move' && !decision.at) return { status: 422, reason: 'Оберіть дату й час.' }
@@ -355,7 +371,8 @@ async function write(decision: Decision, now: number): Promise<DecisionResult> {
       const word = { approve: 'ПОГОДЖЕНО', revise: 'ДООПРАЦЮВАТИ', reset: 'ЗНЯТО' }[decision.action]
       const note = decision.action === 'revise' ? ` • ${decision.note!.replace(/\s+/g, ' ')}` : ''
       cells.status = decision.action === 'approve' ? 'READY' : 'DRAFT'
-      const line = `${word} • ${inWarsaw(now)} • власник у панелі • версія ${versionOf(row.cells, seen.media)}${note}`
+      const by = person.owner ? 'власник' : `SMM ${person.name.replace(/[•\s]+/g, ' ').slice(0, 60)}`.trim()
+      const line = `${word} • ${inWarsaw(now)} • ${by} у панелі • версія ${versionOf(row.cells, seen.media)}${note}`
       cells.notes = `${line}\n${row.cells.notes}`.trim()
       // A cell holds 50 000 characters. Older notes are never cut.
       if (cells.notes.length > 49_000) return { status: 422, reason: 'У Notes цього допису немає місця.' }

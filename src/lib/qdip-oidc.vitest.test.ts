@@ -9,6 +9,7 @@ import {
   discoverOidc,
   canAccessStudio,
   canAdministerObservatory,
+  canEditPublications,
   canAccessAccounting,
   isAllowedSession,
   oidcConfigured,
@@ -200,6 +201,24 @@ describe('QDIP Zitadel OIDC PKCE', () => {
     for (const claims of negativeClaims) {
       expect(canAccessAccounting(await verifyIdToken(token(claims), flow, config))).toBe(false)
     }
+  })
+
+  it('grants publications only for the exact project- and organization-bound qdip_smm role', async () => {
+    const session = await verifyIdToken(
+      token({ [roleClaim]: { qdip_smm: { [organizationId]: 'qdip.example.test' } } }),
+      flow,
+      config
+    )
+    expect(session.roles).toEqual(['qdip_smm'])
+    expect(canEditPublications(session)).toBe(true)
+    expect(canAccessAccounting(session)).toBe(false)
+    expect(canAdministerObservatory(session)).toBe(false)
+    for (const claims of [
+      { [roleClaim]: { studio: { [organizationId]: 'qdip.example.test' } } },
+      { [roleClaim]: { qdip_smm: { '123': 'foreign.example.test' } } },
+      { [roleClaim]: undefined, roles: ['qdip_smm'] },
+    ])
+      expect(canEditPublications(await verifyIdToken(token(claims), flow, config))).toBe(false)
   })
 
   it('constructs an exact callback and S256 PKCE authorization request', async () => {
