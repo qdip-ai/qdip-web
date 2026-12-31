@@ -6,6 +6,8 @@ import { QDIP_SESSION_COOKIE } from '@/lib/qdip-oidc'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
+const PANEL_ORIGIN = 'https://gez.qdip.ai'
+
 const reply = (status: number, body: object = {}) =>
   NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
 
@@ -26,7 +28,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const no = refused(request)
   if (no) return no
-  // A form on another site can send neither this type nor this header.
+  // Only the panel itself may send decisions, not a page on another address that shares the session cookie.
+  if (request.headers.get('origin') !== PANEL_ORIGIN) return reply(403)
   if (request.headers.get('content-type') !== 'application/json' || request.headers.get('x-panel') !== '1')
     return reply(415)
   const parsed = decisionSchema.safeParse(await request.json().catch(() => null))

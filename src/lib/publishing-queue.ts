@@ -14,13 +14,14 @@ export type Post = {
   alt: string
   media: string[]
   at: string | null
-  mark: string
+  /** Changes with any cell of the row; a decision is taken only for the row the owner saw. */
+  revision: string
   state: 'wait' | 'ok' | 'fix' | 'done' | 'busy'
   note: string
   /** Approved before, but the text or the files are different now. */
   changed: boolean
-  /** The publisher takes a carousel only after its files are marked as checked. */
-  unchecked: boolean
+  /** Why the publisher could not publish this post even if it were approved. */
+  blocked: string
 }
 
 const TAB = 'Queue'
@@ -42,14 +43,17 @@ const COLUMNS = {
   slide4: 'Carousel slide 4 URL',
   slide5: 'Carousel slide 5 URL',
   assets: 'Carousel asset status',
+  children: 'Carousel child IDs',
 } as const
 type Column = keyof typeof COLUMNS
 type Row = { number: number; cells: Record<Column, string> }
 
+const POST_ID = /^[\w-]{1,80}$/
+
 export const decisionSchema = z
   .object({
-    id: z.string().min(1).max(80),
-    mark: z.string().regex(/^[0-9a-f]{12}$/),
+    id: z.string().regex(POST_ID),
+    revision: z.string().regex(/^[0-9a-f]{16}$/),
     action: z.enum(['approve', 'revise', 'reset', 'move']),
     at: z
       .string()
@@ -142,58 +146,80 @@ async function readRows() {
   return { rows: rows.filter(({ cells }) => cells.status), position }
 }
 
-/** Drive files are known by their id; other https links are kept as they are. */
-function mediaOf(cells: Row['cells']) {
-  const sixth = /6-й слайд:\s*(https:\/\/\S+?)[.,]?(?:\s|$)/.exec(cells.notes)?.[1]
-  const links =
-    cells.kind === 'CAROUSEL'
-      ? [cells.media, cells.slide2, cells.slide3, cells.slide4, cells.slide5, sixth ?? '']
-      : [cells.media]
-  return links.flatMap((link) => {
-    const id = /^https:\/\/drive\.(?:usercontent\.)?google\.com\/(?:.*[?&]id=|file\/d\/)([\w-]{20,})/.exec(link)?.[1]
-    return id ? [id] : /^https:\/\/\S+$/.test(link) ? [link] : []
-  })
+const STORAGE = 'https://qdip-reel-storage-sandbox.up.railway.app'
+
+/** Drive files are known by their id. Besides Drive only our own storage is accepted; any other link is not shown. */
+function mediaFrom(link: string): string[] {
+  if (!URL.canParse(link)) return []
+  const url = new URL(link)
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return []
+  if (url.hostname === 'drive.google.com' || url.hostname === 'drive.usercontent.google.com') {
+    const id = url.searchParams.get('id') ?? /^\/file\/d\/([^/]+)/.exec(url.pathname)?.[1] ?? ''
+    return /^[\w-]{20,100}$/.test(id) ? [id] : []
+  }
+  return url.origin === STORAGE && /^\/[\w./%-]+$/.test(url.pathname) ? [url.origin + url.pathname] : []
 }
 
-const markOf = (cells: Row['cells'], media: string[]) =>
-  createHash('sha256')
-    .update(JSON.stringify([cells.kind, cells.text, media]))
-    .digest('hex')
-    .slice(0, 12)
-
 /** The topmost such line in the notes is the owner's last decision; it names the version it was made for. */
-const DECISION = /^(ПОГОДЖЕНО|ДООПРАЦЮВАТИ|ЗНЯТО) • [^•\n]* • власник у панелі • версія ([0-9a-f]{12})(?: • (.*))?/m
+const DECISION = /^(ПОГОДЖЕНО|ДООПРАЦЮВАТИ|ЗНЯТО) • [^•\n]* • власник у панелі • версія ([0-9a-f]{12})(?: • (.*))?/
+
+/** The owner's own words are never read as instructions about files. */
+const editorial = (notes: string) =>
+  notes
+    .split('\n')
+    .filter((line) => !DECISION.test(line))
+    .join('\n')
+
+const slotsOf = (cells: Row['cells']) => [cells.media, cells.slide2, cells.slide3, cells.slide4, cells.slide5]
+const sixthOf = (cells: Row['cells']) =>
+  /6-й слайд:\s*(https:\/\/\S+?)[.,]?(?:\s|$)/.exec(editorial(cells.notes))?.[1] ?? ''
+
+const mediaOf = (cells: Row['cells']) =>
+  (cells.kind === 'CAROUSEL' ? [...slotsOf(cells), sixthOf(cells)] : [cells.media]).flatMap(mediaFrom)
+
+const digest = (value: unknown, length: number) =>
+  createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, length)
+
+/** The same conditions the publishing scenario has: a post it would silently skip cannot be approved. */
+function blockedBy(cells: Row['cells'], media: string[]) {
+  if (!['IMAGE', 'REELS', 'CAROUSEL'].includes(cells.kind)) return 'Невідомий формат допису.'
+  if (!cells.text) return 'Немає тексту.'
+  if (!media.length) return 'Немає файлу, який можна показати.'
+  if (cells.kind !== 'CAROUSEL') return ''
+  if (sixthOf(cells)) return 'У каруселі 6 слайдів, а публікація підтримує рівно 5.'
+  if (slotsOf(cells).some((link) => !link)) return 'У каруселі має бути рівно 5 слайдів окремими файлами.'
+  if (cells.assets !== 'VERIFIED') return 'Файли каруселі ще не перевірено.'
+  if (slotsOf(cells).some((link) => !link.startsWith(`${STORAGE}/`)))
+    return 'Файли каруселі ще не у сховищі для публікації.'
+  return ''
+}
+
+const versionOf = (cells: Row['cells'], media: string[]) => digest([cells.kind, cells.text, cells.alt, media], 12)
 
 function toPost({ number, cells }: Row): Post {
   const media = mediaOf(cells)
-  const mark = markOf(cells, media)
-  const [, word, version, note = ''] = DECISION.exec(cells.notes) ?? []
+  const current = versionOf(cells, media)
+  const last = cells.notes.split('\n').find((line) => DECISION.test(line)) ?? ''
+  const [, word, version, note = ''] = DECISION.exec(last) ?? []
   const done = cells.status === 'PUBLISHED'
-  const busy = !done && (!['DRAFT', 'READY'].includes(cells.status) || Boolean(cells.container || cells.published))
-  const changed = cells.status === 'READY' && word === 'ПОГОДЖЕНО' && version !== mark
-  const state = done
-    ? 'done'
-    : busy
-      ? 'busy'
-      : cells.status === 'READY'
-        ? changed
-          ? 'wait'
-          : 'ok'
-        : word === 'ДООПРАЦЮВАТИ' && version === mark
-          ? 'fix'
-          : 'wait'
+  const taken = Boolean(cells.container || cells.published || cells.children)
+  const busy = !done && (!['DRAFT', 'READY'].includes(cells.status) || taken)
+  const changed = cells.status === 'READY' && word === 'ПОГОДЖЕНО' && version !== current
+  const blocked = done || busy ? '' : blockedBy(cells, media)
+  const ready = cells.status === 'READY' && !changed && !blocked
+  const revise = cells.status === 'DRAFT' && word === 'ДООПРАЦЮВАТИ' && version === current
   return {
-    id: cells.id || `row-${number}`,
+    id: POST_ID.test(cells.id) ? cells.id : `row-${number}`,
     kind: cells.kind,
     text: cells.text,
     alt: cells.alt,
     media,
     at: /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(cells.at) ? cells.at : null,
-    mark,
-    state,
-    note: state === 'fix' ? note : '',
-    changed,
-    unchecked: !done && cells.kind === 'CAROUSEL' && cells.assets !== 'VERIFIED',
+    revision: digest(cells, 16),
+    state: done ? 'done' : busy ? 'busy' : ready ? 'ok' : revise ? 'fix' : 'wait',
+    note: revise ? note : '',
+    changed: changed && !busy,
+    blocked,
   }
 }
 
@@ -230,11 +256,13 @@ async function write(decision: Decision, now: number): Promise<DecisionResult> {
     const post = toPost(row)
     if (post.state === 'done' || post.state === 'busy')
       return { status: 409, reason: 'Допис уже публікується або вийшов.' }
-    if (post.mark !== decision.mark) return { status: 409, reason: 'Допис змінився. Перегляньте нову версію.' }
+    if (post.revision !== decision.revision)
+      return { status: 409, reason: 'Допис у таблиці змінився. Перегляньте його ще раз.' }
 
     const at = decision.at ?? post.at
     if (decision.action === 'move' && !decision.at) return { status: 422, reason: 'Оберіть дату й час.' }
     if (decision.action === 'revise' && !decision.note) return { status: 422, reason: 'Напишіть, що виправити.' }
+    if (decision.action === 'approve' && post.blocked) return { status: 422, reason: post.blocked }
     if (decision.action === 'approve' || decision.at) {
       // The publisher prepares a picture or a video one hour ahead and a carousel three hours ahead.
       const hours = row.cells.kind === 'CAROUSEL' ? 4 : 2
@@ -254,9 +282,10 @@ async function write(decision: Decision, now: number): Promise<DecisionResult> {
       const word = { approve: 'ПОГОДЖЕНО', revise: 'ДООПРАЦЮВАТИ', reset: 'ЗНЯТО' }[decision.action]
       const note = decision.action === 'revise' ? ` • ${decision.note!.replace(/\s+/g, ' ')}` : ''
       cells.status = decision.action === 'approve' ? 'READY' : 'DRAFT'
-      const line = `${word} • ${inWarsaw(now)} • власник у панелі • версія ${post.mark}${note}`
-      // A cell holds 50 000 characters; the older history is kept as long as it fits.
-      cells.notes = `${line}\n${row.cells.notes}`.trim().slice(0, 45_000)
+      const line = `${word} • ${inWarsaw(now)} • власник у панелі • версія ${versionOf(row.cells, post.media)}${note}`
+      cells.notes = `${line}\n${row.cells.notes}`.trim()
+      // A cell holds 50 000 characters. Older notes are never cut.
+      if (cells.notes.length > 49_000) return { status: 422, reason: 'У Notes цього допису немає місця.' }
     }
     await sheets(':batchUpdate', {
       method: 'POST',
@@ -268,7 +297,16 @@ async function write(decision: Decision, now: number): Promise<DecisionResult> {
         })),
       }),
     })
-    return { status: 200, post: toPost({ ...row, cells: { ...row.cells, ...cells } }) }
+    // Google Sheets has no conditional write. Reading back shows whether the row was moved or taken meanwhile.
+    const after = (await readRows()).rows.find(({ number }) => number === row.number)
+    const same = Object.entries({ ...row.cells, ...cells }).every(
+      ([key, value]) => after?.cells[key as Column] === value
+    )
+    if (!after || !same) {
+      console.error('publishing queue: the row changed during the write:', decision.id, 'row', row.number)
+      return { status: 409, reason: 'Таблицю змінювали одночасно з вами. Перевірте цей допис у таблиці.' }
+    }
+    return { status: 200, post: toPost(after) }
   } catch (error) {
     if (error instanceof NotConnected) return { status: 503, reason: 'Таблицю ще не підключено.' }
     console.error('publishing queue: write failed:', error instanceof Error ? error.message : 'unknown')

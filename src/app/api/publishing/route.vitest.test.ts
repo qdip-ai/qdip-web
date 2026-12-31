@@ -1,4 +1,4 @@
-import { generateKeyPairSync } from 'node:crypto'
+import { createHash, generateKeyPairSync } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { attachSession } from '@/lib/qdip-oidc'
@@ -9,10 +9,16 @@ vi.mock('server-only', () => ({}))
 const HEADER = [
   ...['Status', 'Caption', 'Media URL', 'Media ID', 'Published at', 'Notes', 'Scheduled at (Warsaw)', 'Format'],
   ...['Container ID', 'Alt text', 'Weekday', 'Time slot', 'Post ID', 'Carousel slide 2 URL', 'Carousel slide 3 URL'],
-  ...['Carousel slide 4 URL', 'Carousel slide 5 URL', 'Carousel asset status'],
+  ...['Carousel slide 4 URL', 'Carousel slide 5 URL', 'Carousel asset status', 'Carousel child IDs'],
 ]
 const drive = (n: number) => `https://drive.usercontent.google.com/download?id=${String(n).repeat(24)}&export=download`
+/** sha256 of the kind, text, alt text and files of P-2. */
+const APPROVED = createHash('sha256')
+  .update(JSON.stringify(['IMAGE', 'Text P-2', '', ['1'.repeat(24)]]))
+  .digest('hex')
+  .slice(0, 12)
 let table: string[][]
+let beforeWrite: (() => void) | undefined
 let writes: { range: string; values: string[][] }[][]
 const key = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' })
 
@@ -25,6 +31,7 @@ const google = vi.fn(async (input: string | URL | Request, init: RequestInit = {
   const { data, valueInputOption } = JSON.parse(String(init.body))
   expect(valueInputOption).toBe('RAW')
   writes.push(data)
+  beforeWrite?.()
   for (const { range, values } of data) {
     const [, column, line] = /^Queue!([A-Z])(\d+)$/.exec(range)!
     table[Number(line) - 1][column.charCodeAt(0) - 65] = values[0][0]
@@ -56,7 +63,9 @@ const request = (roles: Roles | null, body?: unknown, extra: Record<string, stri
     headers: {
       host: 'qdip.ai',
       ...(roles ? { cookie: cookie(roles) } : {}),
-      ...(body === undefined ? {} : { 'content-type': 'application/json', 'x-panel': '1' }),
+      ...(body === undefined
+        ? {}
+        : { 'content-type': 'application/json', 'x-panel': '1', origin: 'https://gez.qdip.ai' }),
       ...extra,
     },
   })
@@ -84,6 +93,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', google)
   google.mockClear()
   writes = []
+  beforeWrite = undefined
   const row = (status: string, id: string, at: string, kind = 'IMAGE', more: Record<string, string> = {}) =>
     HEADER.map(
       (name) =>
@@ -115,7 +125,7 @@ afterEach(() => {
 
 describe('publishing queue', () => {
   it('is closed without the owner role and never asks Google then', async () => {
-    const decision = { id: 'P-2', mark: '0'.repeat(12), action: 'approve' }
+    const decision = { id: 'P-2', revision: '0'.repeat(16), action: 'approve' }
     expect((await GET(request(null))).status).toBe(401)
     expect((await POST(request(null, decision))).status).toBe(401)
     expect((await GET(request(['studio']))).status).toBe(403)
@@ -135,32 +145,39 @@ describe('publishing queue', () => {
       'busy',
       'wait',
     ])
-    expect(all['P-5']).toMatchObject({ at: null, media: ['1', '2', '6'].map((n) => n.repeat(24)), unchecked: true })
+    expect(all['P-5']).toMatchObject({
+      at: null,
+      media: ['1', '2', '6'].map((n) => n.repeat(24)),
+      blocked: 'У каруселі 6 слайдів, а публікація підтримує рівно 5.',
+    })
   })
 
   it('approves: DRAFT becomes READY in the same row and the old notes stay', async () => {
-    const { mark } = (await posts())['P-2']
-    expect(await send({ id: 'P-2', mark, action: 'approve' })).toMatchObject({ status: 200, post: { state: 'ok' } })
+    const { revision } = (await posts())['P-2']
+    expect(await send({ id: 'P-2', revision, action: 'approve' })).toMatchObject({ status: 200, post: { state: 'ok' } })
     expect(writes).toEqual([
       [
         { range: 'Queue!A3', values: [['READY']] },
-        { range: 'Queue!F3', values: [[`ПОГОДЖЕНО • 2026-12-31 13:00 • власник у панелі • версія ${mark}\nold note`]] },
+        {
+          range: 'Queue!F3',
+          values: [[`ПОГОДЖЕНО • 2026-12-31 13:00 • власник у панелі • версія ${APPROVED}\nold note`]],
+        },
       ],
     ])
   })
 
   it('asks again when the text was changed after the approval', async () => {
-    const { mark } = (await posts())['P-2']
-    await send({ id: 'P-2', mark, action: 'approve' })
+    const { revision } = (await posts())['P-2']
+    await send({ id: 'P-2', revision, action: 'approve' })
     table[2][1] = 'Another text'
     table[2][5] = `Later note\n${table[2][5]}`
     expect((await posts())['P-2']).toMatchObject({ state: 'wait', changed: true })
-    expect((await send({ id: 'P-2', mark, action: 'approve' })).status).toBe(409)
+    expect((await send({ id: 'P-2', revision, action: 'approve' })).status).toBe(409)
   })
 
   it('returns a post for changes and shows the note until the post is different', async () => {
-    const { mark } = (await posts())['P-3']
-    await send({ id: 'P-3', mark, action: 'revise', note: '=Збільшити\n напис' })
+    const { revision } = (await posts())['P-3']
+    await send({ id: 'P-3', revision, action: 'revise', note: '=Збільшити\n напис' })
     expect(table[3][0]).toBe('DRAFT')
     expect((await posts())['P-3']).toMatchObject({ state: 'fix', note: '=Збільшити напис' })
     table[3][1] = 'New text'
@@ -168,8 +185,8 @@ describe('publishing queue', () => {
   })
 
   it('moves the date with its weekday and slot and keeps the status', async () => {
-    const { mark } = (await posts())['P-3']
-    expect(await send({ id: 'P-3', mark, action: 'move', at: '2027-01-10 13:00' })).toMatchObject({
+    const { revision } = (await posts())['P-3']
+    expect(await send({ id: 'P-3', revision, action: 'move', at: '2027-01-10 13:00' })).toMatchObject({
       status: 200,
       post: { state: 'ok', at: '2027-01-10 13:00' },
     })
@@ -178,19 +195,117 @@ describe('publishing queue', () => {
 
   it('writes nothing for a published or running post, a near or wrong date, an unknown post', async () => {
     const all = await posts()
-    const mark = (id: string) => all[id].mark
+    const revision = (id: string) => all[id].revision
     const cases: [object, number][] = [
-      [{ id: 'P-1', mark: mark('P-1'), action: 'reset' }, 409],
-      [{ id: 'P-4', mark: mark('P-4'), action: 'approve' }, 409],
-      [{ id: 'P-5', mark: mark('P-5'), action: 'approve' }, 422],
-      [{ id: 'P-5', mark: mark('P-5'), action: 'approve', at: '2026-12-31 16:59' }, 422],
-      [{ id: 'P-2', mark: mark('P-2'), action: 'move', at: '2026-12-31 14:30' }, 422],
-      [{ id: 'P-2', mark: mark('P-2'), action: 'move', at: '2027-02-30 10:00' }, 422],
-      [{ id: 'P-2', mark: mark('P-2'), action: 'revise' }, 422],
-      [{ id: 'P-2', mark: mark('P-2'), action: 'publish' }, 422],
-      [{ id: 'P-9', mark: mark('P-2'), action: 'approve' }, 404],
+      [{ id: 'P-1', revision: revision('P-1'), action: 'reset' }, 409],
+      [{ id: 'P-4', revision: revision('P-4'), action: 'approve' }, 409],
+      [{ id: 'P-5', revision: revision('P-5'), action: 'approve' }, 422],
+      [{ id: 'P-5', revision: revision('P-5'), action: 'approve', at: '2026-12-31 16:59' }, 422],
+      [{ id: 'P-2', revision: revision('P-2'), action: 'move', at: '2026-12-31 14:30' }, 422],
+      [{ id: 'P-2', revision: revision('P-2'), action: 'move', at: '2027-02-30 10:00' }, 422],
+      [{ id: 'P-2', revision: revision('P-2'), action: 'revise' }, 422],
+      [{ id: 'P-2', revision: revision('P-2'), action: 'publish' }, 422],
+      [{ id: 'P-9', revision: revision('P-2'), action: 'approve' }, 404],
     ]
     for (const [body, status] of cases) expect([body, (await send(body)).status]).toEqual([body, status])
+    expect(writes).toEqual([])
+  })
+
+  it('does not approve what the publisher would skip', async () => {
+    const storage = (n: number) => `https://qdip-reel-storage-sandbox.up.railway.app/a/${n}.jpg`
+    const five = (link: (n: number) => string, assets: string, notes = '') => {
+      const line = table[5]
+      line[2] = link(1)
+      for (const n of [2, 3, 4, 5]) line[11 + n] = link(n)
+      line[5] = notes
+      line[17] = assets
+    }
+    const at = '2027-01-10 19:00'
+    const approve = async () =>
+      (await send({ id: 'P-5', revision: (await posts())['P-5'].revision, action: 'approve', at })).status
+    expect(await approve()).toBe(422)
+    five(storage, 'VERIFIED', `6-й слайд: ${drive(6)}.`)
+    expect(await approve()).toBe(422)
+    five(storage, 'BLOCKED')
+    expect(await approve()).toBe(422)
+    five(drive, 'VERIFIED')
+    expect(await approve()).toBe(422)
+    five(storage, 'VERIFIED')
+    table[5][15] = ''
+    expect(await approve()).toBe(422)
+    five(storage, 'VERIFIED')
+    table[5][7] = 'STORY'
+    expect(await approve()).toBe(422)
+    expect(writes).toEqual([])
+    table[5][7] = 'CAROUSEL'
+    expect(await approve()).toBe(200)
+  })
+
+  it('treats a row with child ids as taken by the publisher', async () => {
+    table[3][18] = '1,2,3,4,5'
+    const post = (await posts())['P-3']
+    expect(post.state).toBe('busy')
+    expect((await send({ id: 'P-3', revision: post.revision, action: 'reset' })).status).toBe(409)
+  })
+
+  it('refuses a decision about a row that looks different now, whichever cell changed', async () => {
+    const { revision } = (await posts())['P-2']
+    for (const [column, value] of [
+      [0, 'READY'],
+      [6, '2027-01-06 19:00'],
+      [9, 'New alt'],
+      [17, 'VERIFIED'],
+    ] as const) {
+      const before = table[2][column]
+      table[2][column] = value
+      expect((await send({ id: 'P-2', revision, action: 'reset' })).status).toBe(409)
+      table[2][column] = before
+    }
+    expect(writes).toEqual([])
+    await send({ id: 'P-2', revision, action: 'approve' })
+    table[2][9] = 'New alt'
+    expect((await posts())['P-2']).toMatchObject({ state: 'wait', changed: true })
+  })
+
+  it('does not report success when rows moved during the write', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { revision } = (await posts())['P-2']
+    beforeWrite = () => ([table[2], table[3]] = [table[3], table[2]])
+    expect((await send({ id: 'P-2', revision, action: 'approve' })).status).toBe(409)
+  })
+
+  it('shows no foreign links and does not take files from the words of the owner', async () => {
+    const links = [
+      'https://evil.example/x.jpg',
+      `https://qdip-reel-storage-sandbox.up.railway.app/a"><i>.jpg`,
+      `https://drive.google.com/uc?id=${'1'.repeat(24)}"><i>`,
+      `https://drive.google.com.evil.example/uc?id=${'1'.repeat(24)}`,
+      `https://u:p@drive.google.com/uc?id=${'1'.repeat(24)}`,
+      'javascript:alert(1)',
+    ]
+    for (const link of links) {
+      table[2][2] = link
+      const [media = ''] = (await posts())['P-2'].media
+      expect(media).not.toMatch(/["<>]|evil|javascript|u:p/)
+    }
+    table[2][12] = '"><i>'
+    expect((await posts())['row-3']).toBeDefined()
+    const { revision } = (await posts())['P-5']
+    await send({ id: 'P-5', revision, action: 'revise', note: `6-й слайд: ${drive(9)} замінити` })
+    expect((await posts())['P-5']).toMatchObject({ state: 'fix', media: ['1', '2', '6'].map((n) => n.repeat(24)) })
+  })
+
+  it('keeps long notes whole and refuses when there is no room', async () => {
+    table[2][5] = 'x'.repeat(48_990)
+    const { revision } = (await posts())['P-2']
+    expect((await send({ id: 'P-2', revision, action: 'approve' })).status).toBe(422)
+    expect(writes).toEqual([])
+  })
+
+  it('takes decisions only from the panel address', async () => {
+    const body = { id: 'P-2', revision: (await posts())['P-2'].revision, action: 'approve' }
+    for (const origin of ['https://studio.qdip.ai', 'https://qdip.ai', 'https://gez.qdip.ai.evil.example', 'null', ''])
+      expect((await POST(request(['qdip_pixel'], body, { origin }))).status).toBe(403)
     expect(writes).toEqual([])
   })
 
