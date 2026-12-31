@@ -370,4 +370,17 @@ describe('QDIP Zitadel OIDC PKCE', () => {
     expect(safeReturnTo('//evil.example')).toBe('https://qdip.ai/en')
     expect(safeReturnTo('https://evil.example')).toBe('https://qdip.ai/en')
   })
+
+  it('returns to the publishing panel of gez.qdip.ai and to no other address there', () => {
+    expect(safeReturnTo('https://gez.qdip.ai/panel')).toBe('https://gez.qdip.ai/panel')
+    for (const other of [
+      'https://gez.qdip.ai/',
+      'https://gez.qdip.ai/panel/x',
+      'https://gez.qdip.ai/panel?next=https://evil.example',
+      'http://gez.qdip.ai/panel',
+      'https://gez.qdip.ai.evil.example/panel',
+      'https://x@gez.qdip.ai/panel',
+    ])
+      expect(safeReturnTo(other)).toBe('https://qdip.ai/en')
+  })
 })
