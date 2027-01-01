@@ -35,22 +35,19 @@
 .lockup {
   display: flex;
   align-items: center;
-  /* The logo file has empty margins: this puts its first letter over the text below. */
-  margin-left: -18px;
-}
-.logo img {
-  width: 156px;
-  height: auto;
-}
-.path {
-  margin-left: -45px;
-  color: var(--ds-accent);
   font-size: 1.35rem;
   letter-spacing: -0.025em;
   line-height: 44px;
+}
+.lockup a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--qdip-text);
   text-decoration: none;
-  /* Puts the text on the baseline of the logo letters. */
-  transform: translateY(7px);
+}
+.lockup .path {
+  color: var(--ds-accent);
 }
 .tabs {
   display: flex;
@@ -153,14 +150,7 @@
 }
 @media (max-width: 600px) {
   .lockup {
-    margin-left: -15px;
-  }
-  .logo img {
-    width: 132px;
-  }
-  .path {
-    margin-left: -38px;
-    transform: translateY(5px);
+    font-size: 1.2rem;
   }
   .tabs a {
     padding: 0 7px;
