@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
 import { DecisionAuditView } from '@/features/studio'
@@ -6,6 +7,8 @@ import { isSupportedLocale } from '@/lib/observatory-i18n'
 import { cookies } from 'next/headers'
 import { getQdipSession, QDIP_SESSION_COOKIE } from '@/lib/qdip-oidc'
 import { observatoryHref } from '@/lib/platform-urls'
+
+export const metadata: Metadata = { robots: { index: false, follow: false } }
 
 export default async function DecisionAuditPage({
   params,

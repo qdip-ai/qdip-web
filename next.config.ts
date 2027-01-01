@@ -3,7 +3,7 @@ import { QDIP_META_PIXEL_HOST_PATTERN } from './src/lib/qdip-meta-pixel'
 import { PLATFORM_HOST_PATTERNS, PLATFORM_ORIGINS } from './src/routing-config'
 
 const hasHost = (value: string) => [{ type: 'host' as const, value }]
-const metadataPaths = ['/robots.txt', '/sitemap.xml', '/manifest.webmanifest'] as const
+const metadataPaths = ['/manifest.webmanifest'] as const
 
 /**
  * Static App Router pages emit Next.js hydration scripts inline.
@@ -49,6 +49,20 @@ const nextConfig: NextConfig = {
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
         ],
       },
+      {
+        source: '/:locale(en|uk|pl)/:path*',
+        headers: [{ key: 'Content-Language', value: ':locale' }],
+      },
+      {
+        source: '/:locale(en|uk|pl)/:path*',
+        has: hasHost(PLATFORM_HOST_PATTERNS.studio),
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      ...['admin', 'decisions', 'portfolio', 'model-doctor'].map((path) => ({
+        source: `/:locale(en|uk|pl)/${path}/:path*`,
+        has: hasHost(PLATFORM_HOST_PATTERNS.observatory),
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      })),
       {
         source: '/panel',
         headers: [

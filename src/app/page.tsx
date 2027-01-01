@@ -8,7 +8,12 @@ export const metadata: Metadata = {
   description,
   alternates: {
     canonical: 'https://qdip.ai/en',
-    languages: { en: 'https://qdip.ai/en', uk: 'https://qdip.ai/uk', pl: 'https://qdip.ai/pl' },
+    languages: {
+      en: 'https://qdip.ai/en',
+      uk: 'https://qdip.ai/uk',
+      pl: 'https://qdip.ai/pl',
+      'x-default': 'https://qdip.ai/en',
+    },
   },
   openGraph: { title, description, url: 'https://qdip.ai', siteName: 'QDIP', type: 'website' },
 }
