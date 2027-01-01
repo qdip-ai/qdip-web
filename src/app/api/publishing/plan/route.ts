@@ -7,7 +7,7 @@ import { unavailable } from '@/lib/publishing-queue'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-/** The marketing plan of the owner's panel: gez.qdip.ai/panel/plan. */
+/** The marketing plan of the owner's panel: gez.qdip.ai/panel. */
 export async function GET(request: NextRequest) {
   const person = readerOf(request)
   if (person instanceof NextResponse) return person

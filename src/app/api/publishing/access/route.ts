@@ -6,7 +6,7 @@ import { unavailable } from '@/lib/publishing-queue'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-/** What the manager (qdip_smm) sees in the panel. Only the owner reads and changes it: gez.qdip.ai/panel/access. */
+/** What the manager (qdip_smm) sees in the panel. Only the owner reads and changes it: gez.qdip.ai/panel/settings. */
 export async function GET(request: NextRequest) {
   const person = readerOf(request)
   if (person instanceof NextResponse) return person
