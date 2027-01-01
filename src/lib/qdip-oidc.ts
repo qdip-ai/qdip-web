@@ -209,7 +209,7 @@ export function authOrigin() {
 }
 
 /** The only pages outside the platform surfaces that send their owner here to sign in. */
-const OWNER_PANEL_PAGES = ['', '/posts', '/calendar', '/settings'].map((page) => `https://gez.qdip.ai/panel${page}`)
+const OWNER_PANEL_PAGES = ['', '/plan', '/calendar', '/settings'].map((page) => `https://gez.qdip.ai/panel${page}`)
 
 export function safeReturnTo(value: string | null | undefined) {
   if (!value || value.length > 2048) return PLATFORM_ORIGINS.site + '/en'
