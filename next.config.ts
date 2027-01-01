@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next'
 import { QDIP_META_PIXEL_HOST_PATTERN } from './src/lib/qdip-meta-pixel'
 import { PLATFORM_HOST_PATTERNS, PLATFORM_ORIGINS } from './src/routing-config'
+import { MODEL_DOCTOR_ENABLED } from './src/observatory/model-doctor-availability'
 
 const hasHost = (value: string) => [{ type: 'host' as const, value }]
 const metadataPaths = ['/manifest.webmanifest'] as const
@@ -126,6 +127,16 @@ const nextConfig: NextConfig = {
         destination: '/en',
         permanent: true,
       },
+      ...(!MODEL_DOCTOR_ENABLED
+        ? [
+            {
+              source: '/:locale(en|uk|pl)/model-doctor',
+              has: hasHost(PLATFORM_HOST_PATTERNS.observatory),
+              destination: '/:locale',
+              permanent: false,
+            },
+          ]
+        : []),
       {
         source: '/decisions',
         has: hasHost(PLATFORM_HOST_PATTERNS.observatory),

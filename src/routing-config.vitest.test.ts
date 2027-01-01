@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import nextConfig from '../next.config'
+import { findObservatoryApplicationByRoute, observableApplications } from './observatory/applications'
+import { MODEL_DOCTOR_ENABLED } from './observatory/model-doctor-availability'
 import { isSurfaceHost, PLATFORM_HOST_PATTERNS, PLATFORM_HOSTS, PLATFORM_ORIGINS } from './routing-config'
 
 describe('declarative platform routing', () => {
@@ -70,6 +72,21 @@ describe('declarative platform routing', () => {
         }),
       ])
     )
+  })
+
+  it('keeps Model Doctor discovery and temporary redirects consistent with its availability', async () => {
+    expect(observableApplications().some(({ id }) => id === 'model-doctor')).toBe(MODEL_DOCTOR_ENABLED)
+    expect(Boolean(findObservatoryApplicationByRoute('/model-doctor'))).toBe(MODEL_DOCTOR_ENABLED)
+    expect(observableApplications().some(({ id }) => id === 'maintenance-planning')).toBe(true)
+    const redirects = await nextConfig.redirects!()
+    const doctorRedirect = {
+      source: '/:locale(en|uk|pl)/model-doctor',
+      destination: '/:locale',
+      has: [{ type: 'host', value: PLATFORM_HOST_PATTERNS.observatory }],
+      permanent: false,
+    }
+    if (MODEL_DOCTOR_ENABLED) expect(redirects).not.toContainEqual(doctorRedirect)
+    else expect(redirects).toContainEqual(doctorRedirect)
   })
 
   it('keeps discovery metadata local to each host and noindexes protected surfaces', async () => {
