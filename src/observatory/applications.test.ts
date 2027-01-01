@@ -9,6 +9,7 @@ test('Observatory discovery exposes system applications and domain use cases fro
     [
       ['decision-challenge', '/challenges'],
       ['model-doctor', '/model-doctor'],
+      ['maintenance-planning', '/maintenance-planning'],
       ['resource-allocation', '/resource-allocation'],
       ['supply-network-optimization', '/supply-network-optimization'],
       ['contractor-allocation', '/contractor-allocation'],

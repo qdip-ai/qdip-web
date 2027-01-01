@@ -6,7 +6,7 @@ import { QDIP_SITE_URL } from './seo-copy'
 
 export const OBSERVATORY_SITE_URL = 'https://observatory.qdip.ai'
 const STUDIO_SITE_URL = 'https://studio.qdip.ai'
-const publicObservatoryPages = ['', 'challenges', 'developers', 'plugins'] as const
+const publicObservatoryPages = ['', 'challenges', 'developers', 'maintenance-planning', 'plugins'] as const
 const pluginSlug = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/
 
 export function discoverySurface(host: string | null): PlatformSurface {
