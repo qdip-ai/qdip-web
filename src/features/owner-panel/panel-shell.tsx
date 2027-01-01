@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
-import { QdipLogo } from '@/components/marketing/qdip-logo'
 import burgundyStyles from '@/components/marketing/marketing-deep-burgundy.module.css'
 import { DesignSystemProvider } from '@/design-system'
 import { OwnDevice } from './own-device'
@@ -27,11 +27,12 @@ export function PanelShell({
       <header lang="uk" className="ds-product-header">
         <div className={`ds-product-header-inner ${styles.bar}`}>
           <div className={styles.lockup}>
-            <Link href="/uk" aria-label="QDIP" className={styles.logo}>
-              <QdipLogo inverse />
+            <Link href="/uk">
+              <Image src="/qdip-panel-logo.webp" alt="" width={27} height={34} priority />
+              qdip.ai
             </Link>
             <Link href="/panel" prefetch={false} className={styles.path}>
-              .ai/panel
+              /panel
             </Link>
           </div>
           <nav aria-label="Панель" className={styles.tabs}>
