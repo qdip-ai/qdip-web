@@ -7,12 +7,9 @@ const en = {
   subtitle:
     'Five open repairs, two technicians and one scarce part. See who does which repair and when, and compare a simple planning rule with the optimized plan.',
   synthetic:
-    'Synthetic data. The plans were calculated in advance by the Readiness Recovery API and are read from it when you select a scenario. The result describes this example only.',
+    'Previously computed example with synthetic data, not a live calculation. Readiness Recovery calculated these plans in a test run, and the page shows the saved results. They describe this example only.',
+  provenance: 'Calculated on {date}. Versions: Core {core}, Readiness Recovery {rr}.',
   scenarioLabel: 'Scenario',
-  loading: 'Loading the plans…',
-  unavailable: 'The planning API is unavailable, so there is no result to show. Try again later.',
-  rateLimited: 'Too many requests. Wait a minute and try again.',
-  retry: 'Try again',
   inputs: 'Open repairs',
   team: 'Technicians',
   stock: 'Bearings in stock: {count}',
@@ -72,12 +69,9 @@ const uk: MaintenancePlanningCopy = {
   subtitle:
     'П’ять відкритих ремонтів, два техніки й одна дефіцитна деталь. Подивіться, хто й коли виконує кожен ремонт, і порівняйте просте правило планування з оптимізованим планом.',
   synthetic:
-    'Синтетичні дані. Плани заздалегідь розраховано через API Readiness Recovery; сторінка зчитує їх з API, коли ви обираєте сценарій. Результат стосується лише цього прикладу.',
+    'Раніше розрахований приклад на синтетичних даних, а не розрахунок у реальному часі. Ці плани Readiness Recovery розрахував під час тестового запуску, а сторінка показує збережені результати. Вони стосуються лише цього прикладу.',
+  provenance: 'Розраховано {date}. Версії: Core {core}, Readiness Recovery {rr}.',
   scenarioLabel: 'Сценарій',
-  loading: 'Завантаження планів…',
-  unavailable: 'API планування недоступне, тому результату немає. Спробуйте пізніше.',
-  rateLimited: 'Забагато запитів. Зачекайте хвилину й спробуйте ще раз.',
-  retry: 'Спробувати ще раз',
   inputs: 'Відкриті ремонти',
   team: 'Техніки',
   stock: 'Підшипників на складі: {count}',
@@ -136,12 +130,9 @@ const pl: MaintenancePlanningCopy = {
   subtitle:
     'Pięć otwartych napraw, dwóch techników i jedna deficytowa część. Zobacz, kto i kiedy wykonuje każdą naprawę, i porównaj prostą regułę planowania z planem zoptymalizowanym.',
   synthetic:
-    'Dane syntetyczne. Plany obliczono wcześniej przez API Readiness Recovery; strona odczytuje je z API po wybraniu scenariusza. Wynik dotyczy tylko tego przykładu.',
+    'Wcześniej obliczony przykład na danych syntetycznych, a nie obliczenie na żywo. Readiness Recovery obliczył te plany podczas uruchomienia testowego, a strona pokazuje zapisane wyniki. Dotyczą one tylko tego przykładu.',
+  provenance: 'Obliczono {date}. Wersje: Core {core}, Readiness Recovery {rr}.',
   scenarioLabel: 'Scenariusz',
-  loading: 'Wczytywanie planów…',
-  unavailable: 'API planowania jest niedostępne, więc nie ma wyniku do pokazania. Spróbuj później.',
-  rateLimited: 'Zbyt wiele zapytań. Odczekaj minutę i spróbuj ponownie.',
-  retry: 'Spróbuj ponownie',
   inputs: 'Otwarte naprawy',
   team: 'Technicy',
   stock: 'Łożyska w magazynie: {count}',

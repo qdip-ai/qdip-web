@@ -1,54 +1,30 @@
 import 'server-only'
 
+import { createHash } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-import { z } from 'zod'
 import {
-  comparisonSchema,
-  executionSchema,
+  MAINTENANCE_SCENARIOS,
+  responseSchema,
   type ApiPlan,
   type MaintenancePlanView,
   type MaintenanceRule,
   type MaintenanceScenarioId,
   type MaintenanceView,
 } from './contracts'
+import recorded from './archive.json'
 import scenarios from './scenarios.json'
 
 type ScenarioPayload = (typeof scenarios)['base']['payload']
 type ScenarioSource = (typeof scenarios)['base']['source']
 
-/** The API is unreachable, not configured, or returned something other than the predefined scenario. */
-export class MaintenancePlanUnavailable extends Error {
+type Archive = { sha256: Record<string, string>; responses: Record<string, unknown> }
+
+/** The archive is not the recorded, optimal result of the predefined scenario. Thrown at build time, so it never ships. */
+export class MaintenanceArchiveInvalid extends Error {
   constructor(readonly category: string) {
-    super(category)
-    this.name = 'MaintenancePlanUnavailable'
+    super(`maintenance planning archive: ${category}`)
+    this.name = 'MaintenanceArchiveInvalid'
   }
-}
-
-function connection() {
-  const base = process.env.RR_DEMO_API_BASE_URL?.trim().replace(/\/+$/, '')
-  const key = process.env.RR_DEMO_API_KEY?.trim()
-  if (!base || !key) throw new MaintenancePlanUnavailable('not_configured')
-  if (!base.startsWith('https://')) throw new MaintenancePlanUnavailable('https_required')
-  return { base, key }
-}
-
-async function read<T>(path: string, schema: z.ZodType<T>): Promise<T> {
-  const { base, key } = connection()
-  let response: Response
-  try {
-    response = await fetch(`${base}/api/v1/readiness-recovery${path}`, {
-      headers: { 'x-api-key': key, accept: 'application/json' },
-      cache: 'no-store',
-      redirect: 'error',
-      signal: AbortSignal.timeout(12_000),
-    })
-  } catch {
-    throw new MaintenancePlanUnavailable('network')
-  }
-  if (!response.ok) throw new MaintenancePlanUnavailable(`http_${response.status}`)
-  const parsed = schema.safeParse(await response.json().catch(() => null))
-  if (!parsed.success) throw new MaintenancePlanUnavailable('unexpected_response')
-  return parsed.data
 }
 
 /** The stored input must be the predefined one plus exactly these API defaults; any other field or value is refused. */
@@ -80,7 +56,7 @@ const sameSource = (actual: ScenarioSource, expected: ScenarioSource) =>
 const partsNeeded = (job: ScenarioPayload['jobs'][number]) =>
   (job.parts ?? []).reduce((total, part) => total + part.quantity, 0)
 
-/** Costs and assignments are copied from the API; only the reason is derived, from the same stock data. */
+/** Costs and assignments are copied from the recorded response; only the reason is derived, from the same stock data. */
 function planView(plan: ApiPlan, payload: ScenarioPayload): MaintenancePlanView {
   const jobs = new Map(payload.jobs.map((job) => [job.id, job]))
   const technicians = new Set(payload.technicians.map((technician) => technician.id))
@@ -92,7 +68,15 @@ function planView(plan: ApiPlan, payload: ScenarioPayload): MaintenancePlanView 
     !all.every((id) => jobs.has(id)) ||
     !plan.scheduled_jobs.every((item) => technicians.has(item.technician_id))
   )
-    throw new MaintenancePlanUnavailable('unexpected_plan')
+    throw new MaintenanceArchiveInvalid('unexpected_plan')
+  // Every repair here succeeds with certainty, so it costs downtime until its finish, or until the end if left out.
+  const cost =
+    plan.scheduled_jobs.reduce(
+      (sum, item) => sum + jobs.get(item.job_id)!.downtime_cost_per_slot * item.finish_slot,
+      0
+    ) +
+    plan.unscheduled_job_ids.reduce((sum, id) => sum + jobs.get(id)!.downtime_cost_per_slot * payload.horizon_slots, 0)
+  if (String(cost) !== plan.expected_downtime_cost) throw new MaintenanceArchiveInvalid('cost_mismatch')
   const used = placed.reduce((total, id) => total + partsNeeded(jobs.get(id)!), 0)
   const stock = payload.inventory[0].quantity
   return {
@@ -110,7 +94,7 @@ function planView(plan: ApiPlan, payload: ScenarioPayload): MaintenancePlanView 
   }
 }
 
-export async function readMaintenancePlan(scenario: MaintenanceScenarioId): Promise<MaintenanceView> {
+function readPlan(scenario: MaintenanceScenarioId, archive: Archive): MaintenanceView {
   const {
     execution_id: id,
     payload,
@@ -120,10 +104,14 @@ export async function readMaintenancePlan(scenario: MaintenanceScenarioId): Prom
     payload: ScenarioPayload
     source: ScenarioSource
   }
-  const [execution, comparison] = await Promise.all([
-    read(`/executions/${id}`, executionSchema),
-    read(`/executions/${id}/downtime-comparison`, comparisonSchema),
-  ])
+  const response = archive.responses[scenario]
+  const digest = createHash('sha256')
+    .update(JSON.stringify(response) ?? '')
+    .digest('hex')
+  if (digest !== archive.sha256[scenario]) throw new MaintenanceArchiveInvalid('checksum')
+  const parsed = responseSchema.safeParse(response)
+  if (!parsed.success) throw new MaintenanceArchiveInvalid('unexpected_response')
+  const { execution, comparison } = parsed.data
   const { workflow, runtime } = execution.result
   if (
     workflow.execution_id !== id ||
@@ -131,10 +119,16 @@ export async function readMaintenancePlan(scenario: MaintenanceScenarioId): Prom
     !sameSource(workflow.ingestion.source, source) ||
     !isDeepStrictEqual(workflow.ingestion.payload, withApiDefaults(payload))
   )
-    throw new MaintenancePlanUnavailable('scenario_mismatch')
+    throw new MaintenanceArchiveInvalid('scenario_mismatch')
   const outcome = runtime.operator_outcome
   if (outcome.kind !== 'OPTIMAL_DECISION' || !outcome.authoritative || !outcome.actionable)
-    throw new MaintenancePlanUnavailable('not_optimal')
+    throw new MaintenanceArchiveInvalid('not_optimal')
+  const best = BigInt(comparison.rules[comparison.best_rule].expected_downtime_cost)
+  if (
+    Object.values(comparison.rules).some((plan) => BigInt(plan.expected_downtime_cost) < best) ||
+    BigInt(comparison.optimized.expected_downtime_cost) > best
+  )
+    throw new MaintenanceArchiveInvalid('comparison_mismatch')
   return {
     scenario,
     jobs: payload.jobs.map((job) => ({
@@ -161,30 +155,13 @@ export async function readMaintenancePlan(scenario: MaintenanceScenarioId): Prom
   }
 }
 
-const WINDOW_MS = 60_000
-const WINDOW_LIMIT = 20
-const MAX_CLIENTS = 5_000
-const windows = new Map<string, { count: number; reset: number }>()
+/** The three recorded examples. No network, no credentials: the page is built from files in this folder. */
+export const readMaintenancePlans = (archive: Archive = recorded): MaintenanceView[] =>
+  MAINTENANCE_SCENARIOS.map((scenario) => readPlan(scenario, archive))
 
-/**
- * Vercel overwrites `x-forwarded-for`, so there it is the real client. Anywhere else a visitor can write
- * the header, so all visitors share one limit.
- */
-export const maintenanceClient = (headers: Headers) =>
-  (process.env.VERCEL === '1' && headers.get('x-forwarded-for')?.trim()) || 'shared'
-
-/** Per server instance, not global: bounds one client's requests to the API, and the memory used to count them. */
-export function allowMaintenanceRequest(client: string, now = Date.now()): boolean {
-  const current = windows.get(client)
-  if (current && current.reset > now) {
-    if (current.count >= WINDOW_LIMIT) return false
-    current.count++
-    return true
-  }
-  if (windows.size >= MAX_CLIENTS) {
-    for (const [key, entry] of windows) if (entry.reset <= now) windows.delete(key)
-    if (windows.size >= MAX_CLIENTS) return false
-  }
-  windows.set(client, { count: 1, reset: now + WINDOW_MS })
-  return true
+export const maintenanceProvenance = {
+  capturedOn: recorded.captured_on,
+  coreRevision: recorded.core_revision.slice(0, 7),
+  rrRevision: recorded.rr_revision.slice(0, 7),
 }
+export type MaintenanceProvenance = typeof maintenanceProvenance

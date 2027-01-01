@@ -1,50 +1,25 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { Locale } from '@/lib/observatory-i18n'
-import {
-  MAINTENANCE_SCENARIOS,
-  maintenanceViewSchema,
-  type MaintenancePlanView,
-  type MaintenanceScenarioId,
-  type MaintenanceView,
-} from './contracts'
+import type { MaintenanceProvenance } from './archive'
+import type { MaintenancePlanView, MaintenanceScenarioId, MaintenanceView } from './contracts'
 import { maintenancePlanningCopy, type MaintenancePlanningCopy } from './i18n'
-
-type State = { kind: 'loading' | 'unavailable' | 'rateLimited' } | { kind: 'ready'; view: MaintenanceView }
 
 const fill = (template: string, name: string, value: string | number) => template.replace(`{${name}}`, String(value))
 
-async function load(scenario: MaintenanceScenarioId, signal: AbortSignal): Promise<State> {
-  const response = await fetch(`/api/maintenance-planning?scenario=${scenario}`, { cache: 'no-store', signal })
-  if (response.status === 429) return { kind: 'rateLimited' }
-  if (!response.ok) return { kind: 'unavailable' }
-  const view = maintenanceViewSchema.parse(await response.json())
-  return view.scenario === scenario ? { kind: 'ready', view } : { kind: 'unavailable' }
-}
-
-export function MaintenancePlanningWorkspace({ locale }: { locale: Locale }) {
+export function MaintenancePlanningWorkspace({
+  locale,
+  plans,
+  provenance,
+}: {
+  locale: Locale
+  plans: MaintenanceView[]
+  provenance: MaintenanceProvenance
+}) {
   const t = maintenancePlanningCopy(locale)
-  const [request, setRequest] = useState<{ scenario: MaintenanceScenarioId; attempt: number }>({
-    scenario: 'base',
-    attempt: 0,
-  })
-  const [state, setState] = useState<State>({ kind: 'loading' })
-
-  useEffect(() => {
-    const controller = new AbortController()
-    load(request.scenario, controller.signal)
-      .catch((): State => ({ kind: 'unavailable' }))
-      .then((next) => {
-        if (!controller.signal.aborted) setState(next)
-      })
-    return () => controller.abort()
-  }, [request])
-
-  const start = (scenario: MaintenanceScenarioId) => {
-    setState({ kind: 'loading' })
-    setRequest((previous) => ({ scenario, attempt: previous.attempt + 1 }))
-  }
+  const [scenario, setScenario] = useState<MaintenanceScenarioId>('base')
+  const view = plans.find((plan) => plan.scenario === scenario)!
 
   return (
     <main className="mx-auto w-full max-w-[1540px] px-4 py-8 text-white sm:px-5 md:px-8 lg:px-10">
@@ -52,21 +27,27 @@ export function MaintenancePlanningWorkspace({ locale }: { locale: Locale }) {
         <div className="observatory-eyebrow">{t.eyebrow}</div>
         <h1 className="mt-5 max-w-5xl text-3xl font-normal tracking-[-.025em] md:text-5xl">{t.title}</h1>
         <p className="mt-4 max-w-4xl text-base leading-7 text-slate-400">{t.subtitle}</p>
-        <p className="mt-4 max-w-4xl border border-amber-300/20 p-4 text-sm leading-6 text-amber-200">{t.synthetic}</p>
+        <p className="mt-4 max-w-4xl border border-amber-300/20 p-4 text-sm leading-6 text-amber-200">
+          {t.synthetic}{' '}
+          {fill(
+            fill(fill(t.provenance, 'date', provenance.capturedOn), 'core', provenance.coreRevision),
+            'rr',
+            provenance.rrRevision
+          )}
+        </p>
       </header>
 
       <fieldset className="mt-8">
         <legend className="text-sm font-semibold text-slate-300">{t.scenarioLabel}</legend>
         <div className="mt-3 flex flex-wrap gap-3">
-          {MAINTENANCE_SCENARIOS.map((id) => (
+          {plans.map(({ scenario: id }) => (
             <button
               key={id}
               type="button"
-              aria-pressed={request.scenario === id}
-              disabled={state.kind === 'loading'}
-              onClick={() => start(id)}
-              className={`rounded-lg border px-4 py-2.5 text-sm font-semibold disabled:opacity-60 ${
-                request.scenario === id ? 'border-amber-300 text-amber-200' : 'border-white/10 text-slate-300'
+              aria-pressed={scenario === id}
+              onClick={() => setScenario(id)}
+              className={`rounded-lg border px-4 py-2.5 text-sm font-semibold ${
+                scenario === id ? 'border-amber-300 text-amber-200' : 'border-white/10 text-slate-300'
               }`}
             >
               {t.scenarios[id]}
@@ -75,23 +56,8 @@ export function MaintenancePlanningWorkspace({ locale }: { locale: Locale }) {
         </div>
       </fieldset>
 
-      <div aria-live="polite" aria-busy={state.kind === 'loading'}>
-        {state.kind === 'ready' ? (
-          <Result t={t} view={state.view} />
-        ) : (
-          <div className="mt-8 border border-white/10 p-5 text-sm leading-6 text-slate-300">
-            <p>{t[state.kind]}</p>
-            {state.kind === 'loading' ? null : (
-              <button
-                type="button"
-                onClick={() => start(request.scenario)}
-                className="mt-4 rounded-lg border border-white/20 px-4 py-2 font-semibold"
-              >
-                {t.retry}
-              </button>
-            )}
-          </div>
-        )}
+      <div aria-live="polite">
+        <Result t={t} view={view} />
       </div>
     </main>
   )

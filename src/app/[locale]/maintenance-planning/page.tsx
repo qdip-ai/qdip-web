@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 
 import { PrototypeShell } from '@/components/observatory/prototype-shell'
 import { maintenancePlanningCopy, MaintenancePlanningWorkspace } from '@/features/maintenance-planning'
+import { maintenanceProvenance, readMaintenancePlans } from '@/features/maintenance-planning/archive'
 import { isSupportedLocale, SUPPORTED_LOCALES } from '@/lib/observatory-i18n'
 
 export function generateStaticParams() {
@@ -21,7 +22,7 @@ export default async function MaintenancePlanningPage({ params }: { params: Prom
   if (!isSupportedLocale(locale)) notFound()
   return (
     <PrototypeShell locale={locale} activeRoute="/maintenance-planning" theme="amber">
-      <MaintenancePlanningWorkspace locale={locale} />
+      <MaintenancePlanningWorkspace locale={locale} plans={readMaintenancePlans()} provenance={maintenanceProvenance} />
     </PrototypeShell>
   )
 }

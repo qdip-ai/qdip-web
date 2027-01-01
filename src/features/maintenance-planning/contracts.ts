@@ -3,9 +3,6 @@ import { z } from 'zod'
 export const MAINTENANCE_SCENARIOS = ['base', 'second-bearing', 'electrician-late'] as const
 export type MaintenanceScenarioId = (typeof MAINTENANCE_SCENARIOS)[number]
 
-export const isMaintenanceScenario = (value: unknown): value is MaintenanceScenarioId =>
-  MAINTENANCE_SCENARIOS.some((id) => id === value)
-
 const RULES = [
   'highest_downtime_cost_first',
   'highest_downtime_cost_per_work_slot_first',
@@ -28,7 +25,7 @@ const planSchema = z.object({
 })
 export type ApiPlan = z.infer<typeof planSchema>
 
-export const comparisonSchema = z.object({
+const comparisonSchema = z.object({
   execution_id: z.string(),
   schema_version: z.literal('readiness-recovery.downtime-comparison.v1'),
   optimized: planSchema,
@@ -36,7 +33,7 @@ export const comparisonSchema = z.object({
   best_rule: ruleSchema,
 })
 
-export const executionSchema = z.object({
+const executionSchema = z.object({
   result: z.object({
     workflow: z.object({
       execution_id: z.string(),
@@ -56,34 +53,31 @@ export const executionSchema = z.object({
   }),
 })
 
-export type UnscheduledReason = 'part_used' | 'not_selected'
-const viewPlanSchema = z.object({
-  downtimeCost: costSchema,
-  assignments: z
-    .object({ jobId: z.string(), technicianId: z.string(), startSlot: z.number(), finishSlot: z.number() })
-    .array(),
-  unscheduled: z.object({ jobId: z.string(), reason: z.enum(['part_used', 'not_selected']) }).array(),
-})
-export type MaintenancePlanView = z.infer<typeof viewPlanSchema>
+/** One recorded example: both API responses for the same execution. */
+export const responseSchema = z.strictObject({ execution: executionSchema, comparison: comparisonSchema })
 
-/** The only shape the public endpoint returns. */
-export const maintenanceViewSchema = z.object({
-  scenario: z.enum(MAINTENANCE_SCENARIOS),
-  jobs: z
-    .object({
-      id: z.string(),
-      durationSlots: z.number(),
-      deadlineSlot: z.number(),
-      downtimeCostPerSlot: z.number(),
-      skills: z.string().array(),
-      needsScarcePart: z.boolean(),
-    })
-    .array(),
-  technicians: z.object({ id: z.string(), skills: z.string().array(), firstSlot: z.number() }).array(),
-  scarcePartQuantity: z.number(),
-  rule: ruleSchema,
-  current: viewPlanSchema,
-  optimized: viewPlanSchema,
-  ruleCosts: z.object({ rule: ruleSchema, downtimeCost: costSchema }).array(),
-})
-export type MaintenanceView = z.infer<typeof maintenanceViewSchema>
+export type UnscheduledReason = 'part_used' | 'not_selected'
+export type MaintenancePlanView = {
+  downtimeCost: string
+  assignments: { jobId: string; technicianId: string; startSlot: number; finishSlot: number }[]
+  unscheduled: { jobId: string; reason: UnscheduledReason }[]
+}
+
+/** The only data the page receives. */
+export type MaintenanceView = {
+  scenario: MaintenanceScenarioId
+  jobs: {
+    id: string
+    durationSlots: number
+    deadlineSlot: number
+    downtimeCostPerSlot: number
+    skills: string[]
+    needsScarcePart: boolean
+  }[]
+  technicians: { id: string; skills: string[]; firstSlot: number }[]
+  scarcePartQuantity: number
+  rule: MaintenanceRule
+  current: MaintenancePlanView
+  optimized: MaintenancePlanView
+  ruleCosts: { rule: MaintenanceRule; downtimeCost: string }[]
+}
