@@ -17,9 +17,9 @@ describe('public platform discovery', () => {
     expect(site.sitemap).toBe('https://qdip.ai/sitemap.xml')
     expect(observatory.sitemap).toBe('https://observatory.qdip.ai/sitemap.xml')
     expect(studio.sitemap).toBeUndefined()
-    expect(observatory.rules).toMatchObject({
-      disallow: expect.arrayContaining(['/api/', '/uk/decisions', '/pl/admin', '/en/portfolio']),
-    })
+    expect(observatory.rules).toMatchObject({ disallow: ['/platform/', '/admin/', '/api/', '/studio/'] })
+    // Protected pages are not listed, but crawlers can observe their noindex header.
+    expect(JSON.stringify(observatory.rules)).not.toMatch(/\/uk\/decisions|\/pl\/admin|\/en\/portfolio/)
   })
 
   it('includes only fixed public routes and authorized published entries, with reciprocal canonical locales', () => {

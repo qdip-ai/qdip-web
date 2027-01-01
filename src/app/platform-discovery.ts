@@ -19,7 +19,7 @@ export function discoveryRobots(surface: PlatformSurface): MetadataRoute.Robots 
   const common = ['/platform/', '/admin/', '/api/']
   if (surface === 'site') {
     return {
-      rules: { userAgent: '*', allow: '/', disallow: [...common, '/panel'] },
+      rules: { userAgent: '*', allow: '/', disallow: common },
       sitemap: QDIP_SITE_URL + '/sitemap.xml',
       host: QDIP_SITE_URL,
     }
@@ -27,15 +27,10 @@ export function discoveryRobots(surface: PlatformSurface): MetadataRoute.Robots 
   if (surface === 'studio') {
     // All localized workspace views have a noindex response header. The public
     // shell is crawlable so that crawlers can observe noindex; auth still owns access.
-    return { rules: { userAgent: '*', allow: '/', disallow: [...common, '/panel', '/studio/'] }, host: STUDIO_SITE_URL }
+    return { rules: { userAgent: '*', allow: '/', disallow: [...common, '/studio/'] }, host: STUDIO_SITE_URL }
   }
-  const internal = SUPPORTED_LOCALES.flatMap((locale) => [
-    `/${locale}/admin`,
-    `/${locale}/decisions`,
-    `/${locale}/portfolio`,
-  ])
   return {
-    rules: { userAgent: '*', allow: '/', disallow: [...common, '/panel', '/studio/', ...internal] },
+    rules: { userAgent: '*', allow: '/', disallow: [...common, '/studio/'] },
     sitemap: OBSERVATORY_SITE_URL + '/sitemap.xml',
     host: OBSERVATORY_SITE_URL,
   }
