@@ -1,4 +1,7 @@
 import type { MetadataRoute } from 'next'
+import { headers } from 'next/headers'
+import { discoverySurface, observatorySitemap } from './platform-discovery'
+import { visiblePluginUseCaseIds, publishedPlugins } from '@/lib/observatory-plugin-catalog'
 import { QDIP_DEFAULT_LOCALE, QDIP_LOCALES, qdipLocaleUrl } from './seo-copy'
 const pages = [
   '',
@@ -14,7 +17,13 @@ const pages = [
   'core/explainability',
   'core/research',
 ] as const
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const surface = discoverySurface((await headers()).get('host'))
+  if (surface === 'studio') return []
+  if (surface === 'observatory') {
+    const [visibleIds, published] = await Promise.all([visiblePluginUseCaseIds(), publishedPlugins()])
+    return observatorySitemap(visibleIds, published)
+  }
   return QDIP_LOCALES.flatMap((locale) =>
     pages.map((page) => ({
       url: qdipLocaleUrl(locale, page),

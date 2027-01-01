@@ -1,10 +1,19 @@
+import type { Metadata } from 'next'
+import { observatoryMetadata } from '../platform-discovery'
 import { notFound } from 'next/navigation'
 import { visiblePluginUseCaseIds } from '@/lib/observatory-plugin-catalog'
 
 import { ObservatoryHome, PrototypeShell } from '@/features/observatory'
-import { buildLocalePath, isSupportedLocale, type Locale } from '@/lib/observatory-i18n'
+import { buildLocalePath, getLocaleMetadata, isSupportedLocale, type Locale } from '@/lib/observatory-i18n'
 
 export const dynamic = 'force-dynamic'
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params
+  if (!isSupportedLocale(locale)) return { robots: { index: false, follow: false } }
+  const { title, description } = getLocaleMetadata(locale)
+  return observatoryMetadata(locale, '', title, description)
+}
 
 export default async function LocalizedHome({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params

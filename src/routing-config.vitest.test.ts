@@ -72,6 +72,32 @@ describe('declarative platform routing', () => {
     )
   })
 
+  it('keeps discovery metadata local to each host and noindexes protected surfaces', async () => {
+    const redirects = await nextConfig.redirects!()
+    for (const path of ['/robots.txt', '/sitemap.xml']) {
+      expect(redirects.some((rule) => rule.source === path)).toBe(false)
+    }
+    const headers = await nextConfig.headers!()
+    expect(headers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          source: '/:locale(en|uk|pl)/:path*',
+          headers: [{ key: 'Content-Language', value: ':locale' }],
+        }),
+        expect.objectContaining({
+          source: '/:locale(en|uk|pl)/:path*',
+          has: [{ type: 'host', value: PLATFORM_HOST_PATTERNS.studio }],
+          headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+        }),
+        expect.objectContaining({
+          source: '/:locale(en|uk|pl)/decisions/:path*',
+          has: [{ type: 'host', value: PLATFORM_HOST_PATTERNS.observatory }],
+          headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+        }),
+      ])
+    )
+  })
+
   it('redirects unknown wildcard hosts, not registered platform surfaces or unrelated domains', async () => {
     const redirects = await nextConfig.redirects!()
     const fallback = redirects.find((rule) => rule.source === '/:path*' && rule.destination === 'https://qdip.ai')

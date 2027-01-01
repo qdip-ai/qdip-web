@@ -238,7 +238,7 @@ export function PrototypeShell({ locale, children, activeRoute, theme = 'cyan' }
         </>
       }
     >
-      <div className={styles.stage}>
+      <div className={styles.stage} lang={locale}>
         <div className={styles.breadcrumb} aria-label={shared('breadcrumb')}>
           <a className={styles.breadcrumbHome} href={marketingHref(locale)} aria-label={shared('home')}>
             <Home />

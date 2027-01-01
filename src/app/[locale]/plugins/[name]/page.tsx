@@ -1,3 +1,6 @@
+import type { Metadata } from 'next'
+import { cache } from 'react'
+import { observatoryMetadata } from '../../../platform-discovery'
 import { notFound, redirect } from 'next/navigation'
 import { PrototypeShell } from '@/features/observatory'
 import { publishedPlugins } from '@/lib/observatory-plugin-catalog'
@@ -68,14 +71,39 @@ const copy = {
   },
 } as const
 
+const resolvePublishedPlugin = cache(async (name: string) => {
+  const plugins = await publishedPlugins()
+  // Historic URLs resolve to the canonical, admin-selected slug.
+  return (
+    plugins.find((item) => (item.slug || item.name) === name) ??
+    plugins.find((item) => item.name === name || item.slug_aliases?.includes(name))
+  )
+})
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string; name: string }>
+}): Promise<Metadata> {
+  const { locale, name } = await params
+  if (!isSupportedLocale(locale) || !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(name)) {
+    return { robots: { index: false, follow: false } }
+  }
+  const plugin = await resolvePublishedPlugin(name)
+  if (!plugin) return { robots: { index: false, follow: false } }
+  const presentation = pluginPresentation(plugin, locale)
+  return observatoryMetadata(
+    locale,
+    `plugins/${plugin.slug || plugin.name}`,
+    presentation.title + ' — QDIP Observatory',
+    presentation.description || copy[locale].noDescription
+  )
+}
+
 export default async function PluginDetailsPage({ params }: { params: Promise<{ locale: string; name: string }> }) {
   const { locale, name } = await params
   if (!isSupportedLocale(locale) || !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(name)) notFound()
-  const plugins = await publishedPlugins()
-  // Historic URLs redirect to the canonical, admin-selected slug.
-  const plugin =
-    plugins.find((item) => (item.slug || item.name) === name) ??
-    plugins.find((item) => item.name === name || item.slug_aliases?.includes(name))
+  const plugin = await resolvePublishedPlugin(name)
   if (!plugin) notFound()
   const canonicalName = plugin.slug || plugin.name
   if (name !== canonicalName) redirect(buildLocalePath(`/plugins/${canonicalName}`, locale))
