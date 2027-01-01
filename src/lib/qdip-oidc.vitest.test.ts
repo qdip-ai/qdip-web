@@ -391,13 +391,13 @@ describe('QDIP Zitadel OIDC PKCE', () => {
   })
 
   it('returns to the publishing panel of gez.qdip.ai and to no other address there', () => {
-    for (const page of ['', '/posts', '/calendar', '/settings'])
+    for (const page of ['', '/plan', '/calendar', '/settings'])
       expect(safeReturnTo(`https://gez.qdip.ai/panel${page}`)).toBe(`https://gez.qdip.ai/panel${page}`)
     for (const other of [
       'https://gez.qdip.ai/',
       'https://gez.qdip.ai/panel/x',
-      'https://gez.qdip.ai/panel/plan',
-      'https://gez.qdip.ai/panel/posts/x',
+      'https://gez.qdip.ai/panel/posts',
+      'https://gez.qdip.ai/panel/plan/x',
       'https://gez.qdip.ai/panel/settings?next=https://evil.example',
       'https://gez.qdip.ai/panel?next=https://evil.example',
       'http://gez.qdip.ai/panel',
