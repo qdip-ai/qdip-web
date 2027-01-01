@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { createHash } from 'node:crypto'
+import { MODEL_DOCTOR_ENABLED } from '../src/observatory/model-doctor-availability'
+
+test.skip(!MODEL_DOCTOR_ENABLED, 'Doctor service is paused; adapter tests resume when restored')
 
 const origin = 'http://observatory.localhost:3000'
 const cors = {

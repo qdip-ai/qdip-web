@@ -1,11 +1,12 @@
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { ArrowUpRight, LockKeyhole, ShieldCheck } from 'lucide-react'
 
 import { PrototypeShell } from '@/features/observatory'
 import { ModelDoctorWorkspace } from '@/components/observatory/model-doctor-workspace'
 import { isSupportedLocale, type Locale } from '@/lib/observatory-i18n'
 import { modelDoctorHref } from '@/lib/model-doctor-url'
+import { MODEL_DOCTOR_ENABLED } from '@/observatory/model-doctor-availability'
 
 export const metadata: Metadata = {
   title: 'Model Doctor — QDIP Observatory',
@@ -60,6 +61,7 @@ const copy = {
 export default async function ModelDoctorPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params
   if (!isSupportedLocale(locale)) notFound()
+  if (!MODEL_DOCTOR_ENABLED) redirect(`/${locale}`)
   const t = copy[locale]
 
   return (

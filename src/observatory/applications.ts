@@ -1,4 +1,5 @@
 import { observableUseCases, type UseCaseTheme } from '@/use-cases/registry'
+import { MODEL_DOCTOR_ENABLED } from './model-doctor-availability'
 
 export type ObservatoryApplicationKind = 'challenge' | 'intake' | 'tool' | 'use-case'
 export type ObservatoryApplicationIcon =
@@ -35,7 +36,7 @@ const USE_CASE_ICONS: Record<string, ObservatoryApplicationIcon> = {
 
 export const observableApplications = (visibleUseCaseIds?: readonly string[]): ObservatoryApplication[] =>
   [
-    ...SYSTEM_APPLICATIONS,
+    ...SYSTEM_APPLICATIONS.filter(({ id }) => MODEL_DOCTOR_ENABLED || id !== 'model-doctor'),
     ...observableUseCases()
       .filter((item) => visibleUseCaseIds === undefined || visibleUseCaseIds.includes(item.id))
       .map((item) => ({
