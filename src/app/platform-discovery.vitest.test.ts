@@ -31,17 +31,21 @@ describe('public platform discovery', () => {
         { name: 'public-plugin', slug: 'public-plugin' },
       ]
     )
-    expect(sitemap).toHaveLength(21)
+    expect(sitemap).toHaveLength(18)
     const urls = new Set(sitemap.map((entry) => entry.url))
-    expect(urls.size).toBe(21)
+    expect(urls.size).toBe(18)
     expect(urls.has('https://observatory.qdip.ai/pl/resource-allocation')).toBe(true)
     expect(urls.has('https://observatory.qdip.ai/uk/plugins/public-plugin')).toBe(true)
-    expect(urls.has('https://observatory.qdip.ai/uk/maintenance-planning')).toBe(true)
-    expect([...urls].some((url) => /legacy|private|decisions|portfolio|admin|gtm-lab|doctor/.test(url))).toBe(false)
+    expect(urls.has('https://observatory.qdip.ai/uk/maintenance-planning')).toBe(false)
+    expect(
+      [...urls].some((url) =>
+        /legacy|private|decisions|portfolio|admin|gtm-lab|doctor|maintenance-planning|readiness-recovery/.test(url)
+      )
+    ).toBe(false)
     for (const entry of sitemap) {
       expect(Object.values(entry.alternates!.languages!).every((url) => urls.has(String(url)))).toBe(true)
     }
-    expect(observatorySitemap([], [])).toHaveLength(15) // Core unavailable: no dynamic entries.
+    expect(observatorySitemap([], [])).toHaveLength(12) // Core unavailable: no dynamic entries.
     expect(observatoryAlternates('uk', '/resource-allocation')).toEqual({
       canonical: 'https://observatory.qdip.ai/uk/resource-allocation',
       languages: {

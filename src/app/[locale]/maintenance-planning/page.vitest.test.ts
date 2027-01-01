@@ -1,31 +1,24 @@
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-import { observatorySitemap } from '../../platform-discovery'
-import { maintenancePlanningCopy } from '@/features/maintenance-planning'
-import { generateMetadata } from './page'
+vi.mock('next/navigation', () => ({
+  redirect: (href: string) => {
+    throw new Error(`REDIRECT:${href}`)
+  },
+  notFound: () => {
+    throw new Error('NOT_FOUND')
+  },
+}))
 
-const metadata = (locale: string) => generateMetadata({ params: Promise.resolve({ locale }) })
-const url = (locale: string) => `https://observatory.qdip.ai/${locale}/maintenance-planning`
+import MaintenancePlanningPage, { metadata } from './page'
 
-describe('maintenance planning metadata', () => {
-  it.each(['en', 'uk', 'pl'] as const)(
-    'has its own title, canonical and language links in %s, as in the sitemap',
-    async (locale) => {
-      const { title, description, alternates } = await metadata(locale)
-      const copy = maintenancePlanningCopy(locale)
-      expect(title).toEqual({ absolute: `${copy.title} — QDIP Observatory` })
-      expect(description).toBe(copy.subtitle)
-      expect(alternates).toEqual({
-        canonical: url(locale),
-        languages: { en: url('en'), uk: url('uk'), pl: url('pl'), 'x-default': url('en') },
-      })
-      const entry = observatorySitemap([], []).find((item) => item.url === url(locale))
-      expect(entry?.alternates?.languages).toEqual(alternates?.languages)
-    }
-  )
-
-  it('is not indexed for an unknown language', async () => {
-    expect(await metadata('de')).toEqual({ robots: { index: false, follow: false } })
+describe('retired maintenance planning route', () => {
+  it.each(['en', 'uk', 'pl'] as const)('redirects directly to the existing RR in %s', async (locale) => {
+    await expect(MaintenancePlanningPage({ params: Promise.resolve({ locale }) })).rejects.toThrow(
+      `REDIRECT:https://rr.qdip.ai/${locale}`
+    )
+  })
+  it('does not advertise a duplicate page or redirect an unsupported language', async () => {
+    expect(metadata.robots).toEqual({ index: false, follow: true })
+    await expect(MaintenancePlanningPage({ params: Promise.resolve({ locale: 'de' }) })).rejects.toThrow('NOT_FOUND')
   })
 })

@@ -43,3 +43,22 @@ test.describe('independent application publication', () => {
     expect(response?.status()).toBe(404)
   })
 })
+
+for (const locale of ['en', 'uk', 'pl'] as const) {
+  test(`RR shortcut opens the existing ${locale} application, not the retired example`, async ({ request }) => {
+    const origin = 'http://observatory.localhost:3000'
+    const rr = `https://rr.qdip.ai/${locale}`
+    const home = await request.get(`${origin}/${locale}`)
+    expect(home.status()).toBe(200)
+    const html = await home.text()
+    expect(html).toContain(`href="${rr}"`)
+    expect(html).toContain('data-use-case="readiness-recovery"')
+    expect(html).not.toContain('data-use-case="maintenance-planning"')
+    const retired = await request.get(`${origin}/${locale}/maintenance-planning`, { maxRedirects: 0 })
+    expect(retired.status()).toBe(307)
+    expect(retired.headers().location).toBe(rr)
+    const sitemap = await request.get(`${origin}/sitemap.xml`)
+    expect(sitemap.status()).toBe(200)
+    expect(await sitemap.text()).not.toContain('/maintenance-planning')
+  })
+}

@@ -2,6 +2,7 @@ import type { NextConfig } from 'next'
 import { QDIP_META_PIXEL_HOST_PATTERN } from './src/lib/qdip-meta-pixel'
 import { PLATFORM_HOST_PATTERNS, PLATFORM_ORIGINS } from './src/routing-config'
 import { MODEL_DOCTOR_ENABLED } from './src/observatory/model-doctor-availability'
+import { READINESS_RECOVERY_ORIGIN } from './src/observatory/readiness-recovery-link'
 
 const hasHost = (value: string) => [{ type: 'host' as const, value }]
 const metadataPaths = ['/manifest.webmanifest'] as const
@@ -137,6 +138,12 @@ const nextConfig: NextConfig = {
             },
           ]
         : []),
+      {
+        source: '/:locale(en|uk|pl)/maintenance-planning',
+        has: hasHost(PLATFORM_HOST_PATTERNS.observatory),
+        destination: `${READINESS_RECOVERY_ORIGIN}/:locale`,
+        permanent: false,
+      },
       {
         source: '/decisions',
         has: hasHost(PLATFORM_HOST_PATTERNS.observatory),
