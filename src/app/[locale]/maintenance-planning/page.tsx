@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { observatoryMetadata } from '../../platform-discovery'
 import { notFound } from 'next/navigation'
 
 import { PrototypeShell } from '@/components/observatory/prototype-shell'
@@ -12,9 +13,9 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params
-  if (!isSupportedLocale(locale)) return {}
+  if (!isSupportedLocale(locale)) return { robots: { index: false, follow: false } }
   const copy = maintenancePlanningCopy(locale)
-  return { title: { absolute: `${copy.title} — QDIP Observatory` }, description: copy.subtitle }
+  return observatoryMetadata(locale, 'maintenance-planning', `${copy.title} — QDIP Observatory`, copy.subtitle)
 }
 
 export default async function MaintenancePlanningPage({ params }: { params: Promise<{ locale: string }> }) {
