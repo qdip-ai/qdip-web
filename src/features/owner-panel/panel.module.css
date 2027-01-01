@@ -1,0 +1,158 @@
+.shell {
+  display: grid;
+  gap: 24px;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 28px 24px 64px;
+}
+.shell {
+  --light: color-mix(in srgb, var(--qdip-text) 12%, transparent);
+  --shade: color-mix(in srgb, var(--qdip-footer) 70%, transparent);
+  --card: linear-gradient(160deg, var(--qdip-surface-raised), var(--qdip-surface) 55%);
+  --card-shadow: inset 0 1px 0 var(--light), 0 18px 36px -14px var(--shade);
+  /* The gloss of the logo letters: light above, deep burgundy below. */
+  --gloss: linear-gradient(180deg, var(--qdip-signal), var(--qdip-button-hover) 38%, var(--qdip-brand));
+  --gloss-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--qdip-text) 40%, transparent),
+    0 6px 14px -4px color-mix(in srgb, var(--qdip-brand) 80%, transparent);
+  /* The same button level with the surface: no light on the edge, no glow, a faint shade above. */
+  --pressed: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--qdip-brand) 90%, var(--qdip-footer)),
+    color-mix(in srgb, var(--qdip-brand) 80%, var(--qdip-button-hover))
+  );
+  --pressed-shadow: inset 0 1px 4px color-mix(in srgb, var(--qdip-footer) 45%, transparent);
+  --well: inset 0 2px 6px var(--shade);
+}
+.shell > * {
+  min-width: 0;
+}
+.bar.bar {
+  height: var(--ds-header-height);
+  max-width: 1160px;
+  justify-content: space-between;
+}
+.lockup {
+  display: flex;
+  align-items: center;
+  font-size: 1.35rem;
+  letter-spacing: -0.025em;
+  line-height: 44px;
+}
+.lockup a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--qdip-text);
+  text-decoration: none;
+}
+.lockup .path {
+  color: var(--ds-accent);
+}
+.tabs {
+  display: flex;
+  align-self: stretch;
+}
+.tabs a {
+  display: grid;
+  place-items: center;
+  padding: 0 14px;
+  border-bottom: 2px solid transparent;
+  color: var(--qdip-muted);
+  text-decoration: none;
+}
+.tabs a[aria-current] {
+  border-color: var(--qdip-signal);
+  color: var(--qdip-text);
+}
+.periods {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--qdip-footer);
+  box-shadow: var(--well);
+}
+.shell > .periods a {
+  flex: 1;
+}
+.periods a,
+.periods label {
+  display: grid;
+  min-height: 40px;
+  place-items: center;
+  padding: 0 16px;
+  border-radius: 999px;
+  color: var(--qdip-muted);
+  text-decoration: none;
+}
+.periods a[aria-current],
+.periods label:has(:checked) {
+  color: var(--qdip-button-text);
+  background: var(--gloss);
+  box-shadow: var(--gloss-shadow);
+}
+.periods label {
+  position: relative;
+  flex: 1;
+  cursor: pointer;
+}
+.periods label:has(:focus-visible) {
+  outline: 2px solid var(--qdip-focus);
+}
+.periods input {
+  position: absolute;
+  opacity: 0;
+}
+.shell h1 {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.2;
+}
+.shell h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.shell p {
+  margin: 6px 0 0;
+  color: var(--qdip-muted);
+}
+.shell small {
+  color: var(--qdip-muted);
+}
+.shell section {
+  min-width: 0;
+  padding: 24px;
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: var(--card-shadow);
+}
+.shell table {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+}
+.shell th,
+.shell td {
+  padding: 10px 12px 10px 0;
+  border-top: 1px solid var(--qdip-border);
+  text-align: left;
+  vertical-align: top;
+}
+.shell th {
+  color: var(--qdip-muted);
+  font-weight: 500;
+}
+@media (max-width: 768px) {
+  .shell {
+    padding-inline: 16px;
+  }
+}
+@media (max-width: 600px) {
+  .lockup {
+    font-size: 1.2rem;
+  }
+  .tabs a {
+    padding: 0 7px;
+  }
+}

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { observatoryMetadata } from '../../platform-discovery'
 import { notFound } from 'next/navigation'
 
 import { PrototypeShell } from '@/features/observatory'
@@ -260,10 +261,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params
   if (!isSupportedLocale(locale)) return {}
-  return {
-    title: copy[locale].title + ' — QDIP Observatory',
-    description: copy[locale].lead,
-  }
+  return observatoryMetadata(locale, 'developers', copy[locale].title + ' — QDIP Observatory', copy[locale].lead)
 }
 
 export default async function DeveloperGuidePage({ params }: { params: Promise<{ locale: string }> }) {

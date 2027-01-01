@@ -9,6 +9,8 @@ import {
   discoverOidc,
   canAccessStudio,
   canAdministerObservatory,
+  canEditPublications,
+  canAccessAccounting,
   isAllowedSession,
   oidcConfigured,
   onSiteOrigin,
@@ -177,6 +179,48 @@ describe('QDIP Zitadel OIDC PKCE', () => {
     await expect(verifyIdToken(token({ [roleClaim]: ['studio'] }), flow, config)).rejects.toThrow()
   })
 
+  it('grants accounting only for the exact project- and organization-bound qdip_pixel role', async () => {
+    const owner = await verifyIdToken(
+      token({ [roleClaim]: { qdip_pixel: { [organizationId]: 'qdip.example.test' } } }),
+      flow,
+      config
+    )
+    expect(owner.roles).toEqual(['qdip_pixel'])
+    expect(canAccessAccounting(owner)).toBe(true)
+    expect(canAdministerObservatory(owner)).toBe(false)
+
+    const negativeClaims = [
+      { [roleClaim]: { observatory_admin: { [organizationId]: 'qdip.example.test' } } },
+      { [roleClaim]: { qdip_pixel: { '123': 'foreign.example.test' } } },
+      {
+        [roleClaim]: undefined,
+        'urn:zitadel:iam:org:project:123:roles': { qdip_pixel: { [organizationId]: 'qdip.example.test' } },
+      },
+      { [roleClaim]: undefined, roles: ['qdip_pixel'] },
+    ]
+    for (const claims of negativeClaims) {
+      expect(canAccessAccounting(await verifyIdToken(token(claims), flow, config))).toBe(false)
+    }
+  })
+
+  it('grants publications only for the exact project- and organization-bound qdip_smm role', async () => {
+    const session = await verifyIdToken(
+      token({ [roleClaim]: { qdip_smm: { [organizationId]: 'qdip.example.test' } } }),
+      flow,
+      config
+    )
+    expect(session.roles).toEqual(['qdip_smm'])
+    expect(canEditPublications(session)).toBe(true)
+    expect(canAccessAccounting(session)).toBe(false)
+    expect(canAdministerObservatory(session)).toBe(false)
+    for (const claims of [
+      { [roleClaim]: { studio: { [organizationId]: 'qdip.example.test' } } },
+      { [roleClaim]: { qdip_smm: { '123': 'foreign.example.test' } } },
+      { [roleClaim]: undefined, roles: ['qdip_smm'] },
+    ])
+      expect(canEditPublications(await verifyIdToken(token(claims), flow, config))).toBe(false)
+  })
+
   it('constructs an exact callback and S256 PKCE authorization request', async () => {
     const discovered = await discoverOidc()
     const url = authorizationUrl(discovered, flow)
@@ -207,23 +251,46 @@ describe('QDIP Zitadel OIDC PKCE', () => {
     )
   })
 
+  it('resolves accounting permission from subject-matched Userinfo even with a complete ID-token profile', async () => {
+    const fetchMock = stubExchange(
+      token({
+        [roleClaim]: undefined,
+        name: 'QA Tester',
+        email: 'qa@qdip.ai',
+        picture: 'https://identity.example.test/avatar.png',
+      }),
+      {
+        sub: 'user-1',
+        [roleClaim]: { qdip_pixel: { [organizationId]: 'qdip.example.test' } },
+      }
+    )
+    const session = await exchangeCode('zitadel-test-auth-code', flow, config)
+    expect(canAccessAccounting(session)).toBe(true)
+    expect(fetchMock.mock.calls.some(([url]) => url === config.userinfo_endpoint)).toBe(true)
+  })
+
   it('does not accept Userinfo roles belonging to another project or grant organization', async () => {
     stubExchange(token({ [roleClaim]: undefined }), {
       sub: 'user-1',
-      [roleClaim]: { studio: { '111111111': 'other.example.test' } },
+      [roleClaim]: { studio: { '111111111': 'other.example.test' }, qdip_pixel: { '111111111': 'other.example.test' } },
       'urn:zitadel:iam:org:project:222222222:roles': {
         studio: { [organizationId]: 'qdip.example.test' },
+        qdip_pixel: { [organizationId]: 'qdip.example.test' },
       },
     })
     const session = await exchangeCode('zitadel-test-auth-code', flow, config)
     expect(session.roles).toEqual([])
+    expect(canAccessAccounting(session)).toBe(false)
     expect(isAllowedSession(session)).toBe(true)
   })
 
   it('rejects Userinfo belonging to a different subject even when it has valid grants', async () => {
     stubExchange(token({ [roleClaim]: undefined }), {
       sub: 'another-user',
-      [roleClaim]: { studio: { [organizationId]: 'qdip.example.test' } },
+      [roleClaim]: {
+        studio: { [organizationId]: 'qdip.example.test' },
+        qdip_pixel: { [organizationId]: 'qdip.example.test' },
+      },
     })
     await expect(exchangeCode('zitadel-test-auth-code', flow, config)).rejects.toThrow('subject mismatch')
   })
@@ -258,10 +325,14 @@ describe('QDIP Zitadel OIDC PKCE', () => {
       sub: 'user-1',
       name: 'QA Tester',
       email: 'qa@qdip.ai',
-      [roleClaim]: { observatory_admin: { [organizationId]: 'qdip.example.test' } },
+      [roleClaim]: {
+        observatory_admin: { [organizationId]: 'qdip.example.test' },
+        qdip_pixel: { [organizationId]: 'qdip.example.test' },
+      },
     })
     const session = await exchangeCode('zitadel-test-auth-code', flow, config)
     expect(session.roles).toEqual(['studio'])
+    expect(canAccessAccounting(session)).toBe(false)
     expect(session.displayName).toBe('QA Tester')
     expect(session.email).toBe('qa@qdip.ai')
     expect(fetchMock.mock.calls.some(([url]) => url === config.userinfo_endpoint)).toBe(true)
@@ -317,5 +388,22 @@ describe('QDIP Zitadel OIDC PKCE', () => {
   it('disallows external return_to redirect targets', () => {
     expect(safeReturnTo('//evil.example')).toBe('https://qdip.ai/en')
     expect(safeReturnTo('https://evil.example')).toBe('https://qdip.ai/en')
+  })
+
+  it('returns to the publishing panel of gez.qdip.ai and to no other address there', () => {
+    for (const page of ['', '/plan', '/calendar', '/settings'])
+      expect(safeReturnTo(`https://gez.qdip.ai/panel${page}`)).toBe(`https://gez.qdip.ai/panel${page}`)
+    for (const other of [
+      'https://gez.qdip.ai/',
+      'https://gez.qdip.ai/panel/x',
+      'https://gez.qdip.ai/panel/posts',
+      'https://gez.qdip.ai/panel/plan/x',
+      'https://gez.qdip.ai/panel/settings?next=https://evil.example',
+      'https://gez.qdip.ai/panel?next=https://evil.example',
+      'http://gez.qdip.ai/panel',
+      'https://gez.qdip.ai.evil.example/panel',
+      'https://x@gez.qdip.ai/panel',
+    ])
+      expect(safeReturnTo(other)).toBe('https://qdip.ai/en')
   })
 })

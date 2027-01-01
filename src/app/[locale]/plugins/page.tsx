@@ -1,3 +1,5 @@
+import type { Metadata } from 'next'
+import { observatoryMetadata } from '../../platform-discovery'
 import { PrototypeShell } from '@/features/observatory'
 import { publishedPlugins, visiblePluginUseCaseIds } from '@/lib/observatory-plugin-catalog'
 import { visibleApplications } from '@/lib/observatory-application-catalog'
@@ -65,6 +67,12 @@ const copy = {
     applications: 'Aplikacje',
   },
 } as const
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params
+  if (!isSupportedLocale(locale)) return { robots: { index: false, follow: false } }
+  return observatoryMetadata(locale, 'plugins', copy[locale].title + ' — QDIP Observatory', copy[locale].intro)
+}
 
 const demoTitles: Record<Locale, Record<string, string>> = {
   uk: {

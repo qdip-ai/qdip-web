@@ -3,7 +3,7 @@ import { QDIP_META_PIXEL_HOST_PATTERN } from './src/lib/qdip-meta-pixel'
 import { PLATFORM_HOST_PATTERNS, PLATFORM_ORIGINS } from './src/routing-config'
 
 const hasHost = (value: string) => [{ type: 'host' as const, value }]
-const metadataPaths = ['/robots.txt', '/sitemap.xml', '/manifest.webmanifest'] as const
+const metadataPaths = ['/manifest.webmanifest'] as const
 
 /**
  * Static App Router pages emit Next.js hydration scripts inline.
@@ -19,7 +19,7 @@ export function buildContentSecurityPolicy(isDevelopment: boolean, allowMetaPixe
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://tile.openstreetmap.org" + (allowMetaPixel ? ' https://www.facebook.com' : ''),
     "font-src 'self' data:",
-    "connect-src 'self' https://doctor.qdip.ai https://tile.openstreetmap.org" +
+    "connect-src 'self' https://doctor.qdip.ai https://gez.qdip.ai https://tile.openstreetmap.org" +
       (isDevelopment ? ' ws: wss:' : '') +
       (allowMetaPixel ? ' https://connect.facebook.net https://www.facebook.com' : ''),
     "worker-src 'self' blob:",
@@ -47,6 +47,27 @@ const nextConfig: NextConfig = {
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+        ],
+      },
+      {
+        source: '/:locale(en|uk|pl)/:path*',
+        headers: [{ key: 'Content-Language', value: ':locale' }],
+      },
+      {
+        source: '/:locale(en|uk|pl)/:path*',
+        has: hasHost(PLATFORM_HOST_PATTERNS.studio),
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      ...['admin', 'decisions', 'portfolio', 'model-doctor'].map((path) => ({
+        source: `/:locale(en|uk|pl)/${path}/:path*`,
+        has: hasHost(PLATFORM_HOST_PATTERNS.observatory),
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      })),
+      {
+        source: '/panel',
+        headers: [
+          { key: 'Cache-Control', value: 'private, no-store, max-age=0, must-revalidate' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
         ],
       },
       {

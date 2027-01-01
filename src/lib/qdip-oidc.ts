@@ -5,7 +5,7 @@ import type { JsonWebKey as NodeJsonWebKey } from 'node:crypto'
 import type { NextRequest, NextResponse } from 'next/server'
 import { PLATFORM_ORIGINS } from '@/routing-config'
 
-type Role = 'studio' | 'observatory_admin'
+type Role = 'studio' | 'observatory_admin' | 'qdip_pixel' | 'qdip_smm'
 type Session = {
   sub: string
   issuer: string
@@ -71,13 +71,10 @@ function roleConfig(): QdipRoleConfig | null {
   return { projectId, organizationId, studioKey, adminKey }
 }
 
+const ROLES: unknown[] = ['studio', 'observatory_admin', 'qdip_pixel', 'qdip_smm'] satisfies Role[]
+
 function validRoles(value: unknown): value is Role[] {
-  return (
-    Array.isArray(value) &&
-    value.length <= 2 &&
-    value.every((role) => role === 'studio' || role === 'observatory_admin') &&
-    new Set(value).size === value.length
-  )
+  return Array.isArray(value) && value.every((role) => ROLES.includes(role)) && new Set(value).size === value.length
 }
 
 /** Only exact registered QDIP Web post-logout URIs may be sent to Zitadel. */
@@ -116,6 +113,15 @@ export function canAdministerObservatory(session: Session) {
   return validRoles(session.roles) && session.roles.includes('observatory_admin')
 }
 
+export function canAccessAccounting(session: Session) {
+  return validRoles(session.roles) && session.roles.includes('qdip_pixel')
+}
+
+/** Publications and the marketing plan only. Costs and statistics stay with qdip_pixel. */
+export function canEditPublications(session: Session) {
+  return validRoles(session.roles) && session.roles.includes('qdip_smm')
+}
+
 export function isAllowedSession(session: Session) {
   return validRoles(session.roles)
 }
@@ -141,6 +147,8 @@ function rolesFromClaims(claims: Record<string, unknown>): Role[] {
   const roles: Role[] = []
   if (assignedToOrganization(config.studioKey)) roles.push('studio')
   if (assignedToOrganization(config.adminKey)) roles.push('observatory_admin')
+  if (assignedToOrganization('qdip_pixel')) roles.push('qdip_pixel')
+  if (assignedToOrganization('qdip_smm')) roles.push('qdip_smm')
   return roles
 }
 
@@ -200,11 +208,15 @@ export function authOrigin() {
   return origin.origin
 }
 
+/** The only pages outside the platform surfaces that send their owner here to sign in. */
+const OWNER_PANEL_PAGES = ['', '/plan', '/calendar', '/settings'].map((page) => `https://gez.qdip.ai/panel${page}`)
+
 export function safeReturnTo(value: string | null | undefined) {
   if (!value || value.length > 2048) return PLATFORM_ORIGINS.site + '/en'
   try {
     const url = new URL(value)
     if (url.username || url.password) return PLATFORM_ORIGINS.site + '/en'
+    if (OWNER_PANEL_PAGES.includes(url.href)) return url.href
     if (!Object.values(PLATFORM_ORIGINS).some((origin) => new URL(origin).origin === url.origin))
       return PLATFORM_ORIGINS.site + '/en'
     return url.href
@@ -459,7 +471,11 @@ export async function exchangeCode(code: string, flow: Pending, config: OidcDisc
   })
   if (typeof payload.id_token !== 'string') throw new Error('OIDC ID token missing')
   const session = await verifyIdToken(payload.id_token, flow, config)
-  if (!config.userinfo_endpoint || (session.email && session.displayName && session.picture)) return session
+  if (
+    !config.userinfo_endpoint ||
+    (session.roles.length > 0 && session.email && session.displayName && session.picture)
+  )
+    return session
 
   // Zitadel may assert roles in Userinfo even when they are absent from the ID token.
   // Read only from the discovered, issuer-pinned endpoint using this code exchange's access token.

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { observatoryMetadata } from '../../platform-discovery'
 import { notFound } from 'next/navigation'
 
 import { PrototypeShell } from '@/components/observatory/prototype-shell'
@@ -41,29 +42,7 @@ export async function generateMetadata({ params }: { params: Promise<UseCasePage
   const messages = createTranslator(locale, `useCases.${application.id}`)
   const title = `${messages('title')} — QDIP Observatory`
   const description = messages('description')
-  const route = application.route
-  const canonical = `https://observatory.qdip.ai/${locale}${route}`
-
-  return {
-    title: { absolute: title },
-    description,
-    alternates: {
-      canonical,
-      languages: Object.fromEntries(
-        SUPPORTED_LOCALES.map((supportedLocale) => [
-          supportedLocale,
-          `https://observatory.qdip.ai/${supportedLocale}${route}`,
-        ])
-      ),
-    },
-    openGraph: {
-      title,
-      description,
-      url: canonical,
-      siteName: 'QDIP Observatory',
-      type: 'website',
-    },
-  }
+  return observatoryMetadata(locale, application.route, title, description)
 }
 
 export default async function UseCasePage({ params }: { params: Promise<UseCasePageParams> }) {

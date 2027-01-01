@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { observatoryMetadata } from '../../platform-discovery'
 import { notFound } from 'next/navigation'
 
 import { PrototypeShell } from '@/components/observatory/prototype-shell'
@@ -14,10 +15,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const { locale } = await params
   if (!isSupportedLocale(locale)) return {}
   const metadata = getDecisionChallengeMetadataI18n(locale)
-  return {
-    title: { absolute: metadata.title },
-    description: metadata.description,
-  }
+  return observatoryMetadata(locale, 'challenges', metadata.title, metadata.description)
 }
 
 export default async function DecisionChallengePage({ params }: { params: Promise<{ locale: string }> }) {
