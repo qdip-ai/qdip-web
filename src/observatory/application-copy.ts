@@ -1,6 +1,6 @@
 import type { Locale } from '@/lib/observatory-i18n'
 
-export type SystemApplicationId = 'decision-challenge' | 'decision-intake' | 'model-doctor' | 'maintenance-planning'
+export type SystemApplicationId = 'decision-challenge' | 'decision-intake' | 'model-doctor' | 'readiness-recovery'
 type Copy = { title: string; description: string; tag: string; pattern: string }
 const copy: Record<Locale, Record<SystemApplicationId, Copy>> = {
   en: {
@@ -25,11 +25,11 @@ const copy: Record<Locale, Record<SystemApplicationId, Copy>> = {
       tag: 'SEPARATE WORKSPACE',
       pattern: 'DIAGNOSE',
     },
-    'maintenance-planning': {
-      title: 'Maintenance Planning',
+    'readiness-recovery': {
+      title: 'Readiness Recovery',
       description:
-        'Compare a simple planning rule with an optimized repair plan for two technicians and one scarce part. Synthetic data.',
-      tag: 'SYNTHETIC DATA',
+        'Plan repairs with QDIP Kernel, review decision history and replan as an authorized operator in the existing RR application.',
+      tag: 'OPERATOR ACCESS',
       pattern: 'PLAN',
     },
   },
@@ -55,11 +55,11 @@ const copy: Record<Locale, Record<SystemApplicationId, Copy>> = {
       tag: 'ОКРЕМИЙ ЗАСТОСУНОК',
       pattern: 'ДІАГНОСТИКА',
     },
-    'maintenance-planning': {
-      title: 'Планування ремонтів',
+    'readiness-recovery': {
+      title: 'Readiness Recovery',
       description:
-        'Порівняння простого правила з оптимізованим планом ремонтів для двох техніків і однієї дефіцитної деталі. Синтетичні дані.',
-      tag: 'СИНТЕТИЧНІ ДАНІ',
+        'Плануйте ремонти через QDIP Kernel, переглядайте історію рішень і переплановуйте роботи як авторизований оператор у чинному RR.',
+      tag: 'ДОСТУП ОПЕРАТОРА',
       pattern: 'ПЛАНУВАННЯ',
     },
   },
@@ -85,11 +85,11 @@ const copy: Record<Locale, Record<SystemApplicationId, Copy>> = {
       tag: 'OSOBNA APLIKACJA',
       pattern: 'DIAGNOSTYKA',
     },
-    'maintenance-planning': {
-      title: 'Planowanie napraw',
+    'readiness-recovery': {
+      title: 'Readiness Recovery',
       description:
-        'Porównanie prostej reguły z zoptymalizowanym planem napraw dla dwóch techników i jednej deficytowej części. Dane syntetyczne.',
-      tag: 'DANE SYNTETYCZNE',
+        'Planuj naprawy przez QDIP Kernel, przeglądaj historię decyzji i zmieniaj harmonogram jako uprawniony operator w istniejącej aplikacji RR.',
+      tag: 'DOSTĘP OPERATORA',
       pattern: 'PLANOWANIE',
     },
   },

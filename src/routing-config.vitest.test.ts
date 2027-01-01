@@ -77,7 +77,7 @@ describe('declarative platform routing', () => {
   it('keeps Model Doctor discovery and temporary redirects consistent with its availability', async () => {
     expect(observableApplications().some(({ id }) => id === 'model-doctor')).toBe(MODEL_DOCTOR_ENABLED)
     expect(Boolean(findObservatoryApplicationByRoute('/model-doctor'))).toBe(MODEL_DOCTOR_ENABLED)
-    expect(observableApplications().some(({ id }) => id === 'maintenance-planning')).toBe(true)
+    expect(observableApplications().some(({ id }) => id === 'readiness-recovery')).toBe(true)
     const redirects = await nextConfig.redirects!()
     const doctorRedirect = {
       source: '/:locale(en|uk|pl)/model-doctor',
@@ -87,6 +87,21 @@ describe('declarative platform routing', () => {
     }
     if (MODEL_DOCTOR_ENABLED) expect(redirects).not.toContainEqual(doctorRedirect)
     else expect(redirects).toContainEqual(doctorRedirect)
+  })
+
+  it('replaces the duplicate maintenance example with the existing RR application', async () => {
+    const applications = observableApplications()
+    expect(applications.some(({ id }) => id === 'maintenance-planning')).toBe(false)
+    expect(applications.find(({ id }) => id === 'readiness-recovery')).toMatchObject({
+      externalOrigin: 'https://rr.qdip.ai',
+    })
+    const redirects = await nextConfig.redirects!()
+    expect(redirects).toContainEqual({
+      source: '/:locale(en|uk|pl)/maintenance-planning',
+      destination: 'https://rr.qdip.ai/:locale',
+      has: [{ type: 'host', value: PLATFORM_HOST_PATTERNS.observatory }],
+      permanent: false,
+    })
   })
 
   it('keeps discovery metadata local to each host and noindexes protected surfaces', async () => {

@@ -4,13 +4,13 @@ import { DecisionWorkflow } from '@/components/product/decision-workflow'
 import { buildLocalePath, type Locale } from '@/lib/observatory-i18n'
 import { createTranslator } from '@/i18n/runtime'
 import { systemApplicationCopy, type SystemApplicationId } from '@/observatory/application-copy'
-import { observableApplications } from '@/observatory/applications'
+import { observableApplications, observatoryApplicationHref } from '@/observatory/applications'
 
 const demoIcons = {
   'decision-challenge': Scale,
   'decision-intake': FileUp,
   'model-doctor': Stethoscope,
-  'maintenance-planning': Wrench,
+  'readiness-recovery': Wrench,
   'resource-allocation': Route,
   'supply-network-optimization': Network,
 } as const
@@ -82,7 +82,7 @@ export function ObservatoryHome({ locale, visibleIds }: { locale: Locale; visibl
               return (
                 <a
                   key={application.id}
-                  href={buildLocalePath(application.route, locale)}
+                  href={observatoryApplicationHref(application, locale)}
                   data-use-case={application.id}
                   data-theme={application.theme}
                   className="observatory-demo-card group flex min-h-64 flex-col p-6 md:p-8"
